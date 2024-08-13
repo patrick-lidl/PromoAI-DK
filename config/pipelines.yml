@@ -1,0 +1,72 @@
+InternalFraud:
+  path: internal_fraud
+CombinePrognosis:
+  path: unit_prognosis
+ProcessApt:
+  path: process_apt
+ProcessSeasonality:
+  path: promoai
+Preprocessing:
+  path: promoai
+Matriket:
+  path: adhoc
+ItemInfoSweden:
+  path: promoai
+PromoPotential:
+  path: promoai
+EvaluatePromoPredictions:
+  path: promoai
+AggregatedPrognosis:
+  path: promo_evaluation
+PromoPredictions:
+  path: promoai
+CherryPickers:
+  path: promo_evaluation
+Prognosis:
+  path: unit_prognosis
+PrognosisManualAdjustment:
+  path: unit_prognosis
+PrognosisOutput:
+  path: unit_prognosis
+EvaluatePastPrognosis:
+  path: unit_prognosis
+PriceIndex:
+  path: promoai
+BaselineDemandModel:
+  path: promoai
+PromoEvaluationWithPrognosis:
+  path: promo_evaluation
+PromoEvaluationBase:
+  path: promo_evaluation
+Promo:
+  path: promoai
+KolliPrognosisPreprocessing:
+  path: kolli_prognosis
+KolliPrognosis:
+  path: kolli_prognosis
+KolliPrognosisExport:
+  path: kolli_prognosis
+StaffReports:
+  path: staff_reports
+EvaluatePastKolliPrognosis:
+  path: kolli_prognosis
+FruitVegQuantity:
+  path: fruit_veg_quantity
+FluctuationLoadFlatfiles:
+  path: flux_driver
+FluctuationProcessData:
+  path: flux_driver
+FluxDriverBacktest:
+  path: flux_driver
+FluxDriverTrainModel:
+  path: flux_driver
+SimulateMainScenarios:
+  path: flux_driver
+SimulateCustomScenarios:
+  path: flux_driver
+GenerateStorePdfs:
+  path: flux_driver
+TimeAdvisorPreprocess:
+  path: time_advisor
+TimeAdvisorTrain:
+  path: time_advisor

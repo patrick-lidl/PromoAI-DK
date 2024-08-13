@@ -1,0 +1,49 @@
+# See https://pre-commit.com for more information
+# See https://pre-commit.com/hooks.html for more hooks
+repos:
+- repo: https://github.com/pre-commit/pre-commit-hooks
+  rev: v4.6.0
+  hooks:
+  - id: trailing-whitespace
+  - id: check-added-large-files
+    exclude: assets/
+  - id: check-merge-conflict
+  - id: check-json
+  - id: check-yaml
+  - id: check-toml
+  - id: debug-statements
+  - id: end-of-file-fixer
+  - id: requirements-txt-fixer
+  - id: no-commit-to-branch
+- repo: https://github.com/charliermarsh/ruff-pre-commit
+  rev: 'v0.5.0'
+  hooks:
+    - id: ruff
+      args:
+        - --fix
+# code formatting
+- repo: https://github.com/psf/black
+  rev: 23.3.0
+  hooks:
+  - id: black
+    types: [text]
+    files: \.pyi?$
+# sorts the imports alphabetically and automatically separated into sections and by type
+- repo: https://github.com/pycqa/isort
+  rev: 5.12.0
+  hooks:
+    - id: isort
+      args: ["--profile", "black"]
+- repo: https://github.com/pre-commit/mirrors-mypy
+  rev: v1.10.0
+  hooks:
+  - id: mypy
+  additional_dependencies: [types-requests, pandas-stubs]
+# clears state of all notebooks
+- repo: https://github.com/roy-ht/pre-commit-jupyter
+  rev: v1.2.1
+  hooks:
+    - id: jupyter-notebook-cleanup
+      args:
+        - --pin-patterns
+        - "[pin];[donotremove];[keep]"

@@ -1,0 +1,39 @@
+version: 1
+formatters:
+  colored:
+    (): 'colorlog.ColoredFormatter'
+    format: '%(log_color)s%(asctime)s - %(levelname)s - %(message)s'
+handlers:
+  console:
+    class: logging.StreamHandler
+    level: INFO
+    formatter: colored
+    stream: ext://sys.stdout
+#  info_file_handler:
+#    class: logging.handlers.RotatingFileHandler
+#    level: INFO
+#    formatter: colored
+#    filename: info.log
+#    maxBytes: 10485760 # 10MB
+#    backupCount: 0
+#    encoding: utf8
+#  debug_file_handler:
+#    class: logging.handlers.RotatingFileHandler
+#    level: DEBUG
+#    formatter: colored
+#    filename: debug.log
+#    maxBytes: 10485760 # 10MB
+#    backupCount: 0
+#    encoding: utf8
+#  critical_file_handler:
+#    class: logging.handlers.RotatingFileHandler
+#    level: CRITICAL
+#    formatter: colored
+#    filename: critical.log
+#    maxBytes: 10485760 # 10MB
+#    backupCount: 0
+#    encoding: utf8
+root:
+  level: NOTSET
+  handlers: [console] # , info_file_handler, debug_file_handler, critical_file_handler]
+  propogate: yes

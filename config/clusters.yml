@@ -1,0 +1,65 @@
+train:
+  node_type_id: Standard_D13_v2
+  driver_node_type_id: Standard_D13_v2
+  autotermination_minutes: 10
+  data_security_mode: NONE
+  custom_tags:
+    ResourceClass: SingleNode
+  spark_env_vars:
+    ARTIFACTORY_USER: '{{secrets/uapc-prj-kv-secret-scope/ArtifactoryTechUserName}}'
+    ARTIFACTORY_API_KEY: '{{secrets/uapc-prj-kv-secret-scope/ArtifactoryTechUserApiKey}}'
+    PYSPARK_PYTHON: "/databricks/python3/bin/python3"
+    STORAGE_CONTAINER_NAME: promoai
+    MOUNT_POINT: "/dbfs/mnt/${STORAGE_CONTAINER_NAME}"
+    BASE_PATH: "/Workspace/Repos/common/schwarzit.uapc-cdspse"
+    SQL_PATH: "/Workspace/Repos/common/schwarzit.uapc-cdspse/sql"
+    CACHE_PATH: /dbfs/FileStore/cache
+    DATA_PATH: /dbfs/mnt/promoai/data
+    FLATFILE_PATH: /dbfs/mnt/promoai/input
+    PYARROW_IGNORE_TIMEZONE: '1'
+  num_workers: 0
+  spark_version: 14.3.x-scala2.12
+  spark_conf:
+    spark.master: local[*, 4]
+    spark.databricks.cluster.profile: singleNode
+    spark.databricks.delta.preview.enabled: "true"
+  azure_attributes:
+    first_on_demand: 1
+    availability: ON_DEMAND_AZURE
+    spot_bid_max_price: -1
+  runtime_engine: STANDARD
+  docker_image:
+    url: schwarzit-xx-sit-uapc-cdspse-docker-local.jfrog.io/databricks_container:44f9b4fd1eb
+dashboard:
+  node_type_id: Standard_F4
+  driver_node_type_id: Standard_F4
+  data_security_mode: LEGACY_SINGLE_USER_STANDARD
+  autotermination_minutes: 120
+  single_user_name: PLACEHOLDER
+  custom_tags:
+    ResourceClass: SingleNode
+  spark_env_vars:
+    ARTIFACTORY_USER: '{{secrets/uapc-prj-kv-secret-scope/ArtifactoryTechUserName}}'
+    ARTIFACTORY_API_KEY: '{{secrets/uapc-prj-kv-secret-scope/ArtifactoryTechUserApiKey}}'
+    PYSPARK_PYTHON: "/databricks/python3/bin/python3"
+    STORAGE_CONTAINER_NAME: promoai
+    MOUNT_POINT: "/dbfs/mnt/${STORAGE_CONTAINER_NAME}"
+    BASE_PATH: "/Workspace/Repos/common/schwarzit.uapc-cdspse"
+    SQL_PATH: "/Workspace/Repos/common/schwarzit.uapc-cdspse/sql"
+    CACHE_PATH: /dbfs/FileStore/cache
+    DATA_PATH: /dbfs/mnt/promoai/data
+    FLATFILE_PATH: /dbfs/mnt/promoai/input
+    PYARROW_IGNORE_TIMEZONE: '1'
+  num_workers: 0
+  spark_version: 14.3.x-scala2.12
+  spark_conf:
+    spark.master: local[*, 4]
+    spark.databricks.cluster.profile: singleNode
+    spark.databricks.delta.preview.enabled: "true"
+  azure_attributes:
+    first_on_demand: 1
+    availability: ON_DEMAND_AZURE
+    spot_bid_max_price: -1
+  runtime_engine: STANDARD
+  docker_image:
+    url: schwarzit-xx-sit-uapc-cdspse-docker-local.jfrog.io/databricks_container:44f9b4fd1eb

@@ -1,0 +1,191 @@
+# All widgets in PromoAI
+add_item:
+  widget_type: ToggleButton
+  value: False
+  button_style: success
+  tooltip: Save
+  icon: check
+remove_item:
+  widget_type: ToggleButton
+  value: False
+  button_style: warning
+  tooltip: Remove
+  icon: check
+update:
+  widget_type: ToggleButton
+  value: False
+  button_style: info
+  tooltip: Save
+  icon: check
+reset_dropdowns:
+  widget_type: ToggleButton
+  value: False
+  button_style: info
+  tooltip: Save
+  icon: check
+SRC_ORIG_ITEM_NR:
+  widget_type: Combobox
+  description: Item
+  value: "145363"
+  bold_description: true
+PRICE:
+  widget_type: Combobox
+  value: 20 # NOTE: will be immediately replaced by interactive functions, this is just for type
+  options: [20, 30]
+  ensure_option: False
+  bold_description: true
+PURCHASES_PROMO:
+  widget_type: IntText
+DATE:
+  widget_type: Dropdown
+start_day:
+  widget_type: Dropdown
+  bold_description: true
+  value: MON
+  options:
+    - MON
+    - TUE
+    - WED
+    - THU
+    - FRI
+    - SAT
+    - SUN
+end_day:
+  widget_type: Dropdown
+  value: SUN
+  bold_description: true
+  options:
+    - MON
+    - TUE
+    - WED
+    - THU
+    - FRI
+    - SAT
+    - SUN
+KAMPAGNE:
+  widget_type: Dropdown
+  bold_description: true
+  options:
+    - ""
+    - SID 1
+    - Kött/Fågel/Fisk
+    - PV
+    - Ej i reklam
+    - Superhelg
+    - LidlPlus offer
+    - LidlPlus coupon
+FILIALPLAZIERUNG_INT:
+  widget_type: SelectMultiple
+  bold_description: true
+  options:
+    - ""
+    - Aktionsache Kühlung
+    - Aktionsruhe FF/FG
+    - Gondelkopf
+    - Gondelkopf-Kasse
+    - Sonstige Platzierungen
+FILIALPLAZIERUNG_NAT:
+  widget_type: SelectMultiple
+  options:
+    - ""
+    - Gavel 1
+    - Gavel 5
+    - Gavel 6
+    - Ingång
+    - Kemgavel
+    - Stopper
+WERBEMITTEL_INT:
+  widget_type: SelectMultiple
+  options:
+    - ""
+    - HHZ - Innenteil
+    - HHZ - Rückseite
+    - HHZ - Sonderflyer
+    - HHZ - Sonstiges
+    - HHZ - Titelseite
+    - Radio
+    - Sonderpromotion
+    - TV-Artikel
+WERBEMITTEL_NAT:
+  widget_type: Dropdown
+  bold_description: true
+  value: ""
+  options:
+    - ""
+    - PV_TOP_3
+    - PV_TOP_10
+    - PV_TOP_30
+POS_HZ:
+  widget_type: Text
+  value: ""
+BEMERKUNG_1:
+  widget_type: Text
+  value: ""
+BEMERKUNG_2:
+  widget_type: Text
+  value: ""
+BEMERKUNG_3:
+  widget_type: Text
+  value: ""
+BEMERKUNG_4:
+  widget_type: Text
+  value: ""
+BEMERKUNG_5:
+  widget_type: Text
+  value: ""
+BEMERKUNG_WERBUNG:
+  widget_type: Text
+  value: ""
+REGION:
+  widget_type: Text
+  value: ""
+REFERENCE_MATPRISKOLLEN:
+  widget_type: Text
+  value: ""
+VK_BEMERKUNG:
+  widget_type: Text
+  value: ""
+TOTAL_AMOUNT:
+  widget_type: Text
+  value: ""
+BEMERKUNG_WG_1:
+  widget_type: Text
+  value: ""
+BEMERKUNG_WG_2:
+  widget_type: Text
+  value: ""
+BEMERKUNG_WG_3:
+  widget_type: Text
+  value: ""
+load_file:
+  widget_type: ToggleButton
+  value: False
+  ensure_option: False
+  button_style: info
+  tooltip: Load
+  icon: check
+delete_file:
+  widget_type: ToggleButton
+  button_style: danger
+  tooltip: Delete
+  icon: check
+file_name:
+  widget_type: Combobox
+  description: Filename
+  ensure_option: False
+  value: ""
+  options: [""]
+indicator_item_updated:
+  widget_type: ToggleButton
+show_non_promos_in_graph:
+  widget_type: Checkbox
+turnover_instead_of_purchases:
+  widget_type: Checkbox
+TURNOVER_GOAL:
+  widget_type: Text
+  value: "0"
+  description: Turnover
+PV_GOAL:
+  widget_type: Text
+  value: "0"
+  description: PV

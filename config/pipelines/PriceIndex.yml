@@ -1,0 +1,3 @@
+timesteps_to_predict: 104
+assumed_inflation: 1.015
+coicop: FOOD  # CP00 = All-Items HICP; FOOD = food incl. alcohol and tobacco. FOOD not available for all countries

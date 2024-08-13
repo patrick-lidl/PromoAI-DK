@@ -1,0 +1,26 @@
+promoai:
+  run_path: /Workspace/Repos/common/schwarzit.uapc-cdspse/src/run_pipeline
+  force_recache: "false"
+  pipelines:
+    - Promo
+    - PromoPredictions
+preprocessing:
+  run_path: /Workspace/Repos/common/schwarzit.uapc-cdspse/src/run_pipeline
+  force_recache: "false"
+  schedule:
+    quartz_cron_expression: 0 30 6 ? * Mon
+        # this is 06:30
+      # the reason we do 06:30 is that April 2023 Felix checked for two weeks that the sales data had been loaded
+      # and in all cases it was fully loaded by 06:00
+    timezone_id: Europe/Amsterdam
+  pipelines:
+    - ProcessApt
+    - ItemInfoSweden
+    - ProcessSeasonality
+    - Preprocessing
+    - PromoPotential
+    - PriceIndex
+    - BaselineDemandModel
+    - CherryPickers
+  trigger_jobs:
+    - promoai

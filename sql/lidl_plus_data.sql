@@ -1,0 +1,63 @@
+-- Lidl Plus info
+-- Automated Coupon	goes out to segment, e.g. customer journey, students
+-- Coupon Plus Prize Goal 1-3 you get when you have done some shopping and you get 1 article as gift
+-- Coupon Plus Prize Goal 4	you get 40 SEK
+-- Goodwill Coupon is money you get from customer servic
+-- IYU Guest Prize could be staff discount
+-- LP Offer is callled "erbjudande" in Swedish
+-- Segmented Coupon	are weekly coupons similar to automated?
+-- Standard Coupon is normal coupons to everyone
+select (turnover + discount) / (1 + coalesce(VAT, 0.12)) as TURNOVER_LIDL_PLUS,
+    discount / (1 + coalesce(VAT, 0.12)) as PV_LIDL_PLUS,
+    LIDL_PLUS_DISCOUNT_USES,
+    to_char(cast(data.SRC_ORIG_ITEM_NR as int)) as SRC_ORIG_ITEM_NR,
+    SRC_COUPON_PROMO_NR,
+    DATE,
+    COUPON_PROMO_TYPE_DESCR as LIDL_PLUS_CATEGORY,
+    DISCOUNT_DESCR,
+    -- name is TICKET TEST in Lidl Plus team system
+    COUPON_PROMO_BENEFIT_TXT
+from (
+        select cast(sum(discount_base_val) as float) as turnover,
+            cast(sum(discount_val) as float) as discount,
+            cast(sum(discount_piece_qty) as float) as LIDL_PLUS_DISCOUNT_USES,
+            SRC_ORIG_ITEM_NR,
+            split_part(receipts.SRC_COUPON_PROMO_NR, '-', -1) as SRC_COUPON_PROMO_NR,
+            coalesce(COUPON_PROMO_TYPE_DESCR, 'Scratch/Roulette') as COUPON_PROMO_TYPE_DESCR,
+            discount.DISCOUNT_DESCR,
+            RECEIPT_DT as DATE,
+            COUPON_PROMO_BENEFIT_TXT
+        from UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_POS_RECEIPTLINE_COUPON_PROMOTION_DISCOUNT receipts
+            left join (
+                select distinct FIRST_VALUE(COUPON_PROMO_TYPE_SID) OVER (
+                        PARTITION BY trim(SRC_COUPON_PROMO_NR)
+                        ORDER BY DWH_VALID_TO DESC
+                    ) as COUPON_PROMO_TYPE_SID,
+                    FIRST_VALUE(COUPON_PROMO_BENEFIT_TXT) OVER (
+                        PARTITION BY trim(SRC_COUPON_PROMO_NR)
+                        ORDER BY DWH_VALID_TO DESC
+                    ) as COUPON_PROMO_BENEFIT_TXT,
+                    SRC_COUPON_PROMO_NR
+                from UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_COUPON_PROMOTION_HIST
+            ) promotions on receipts.SRC_COUPON_PROMO_NR = promotions.SRC_COUPON_PROMO_NR
+            left join (
+                select (
+                        case
+                            when COUPON_PROMO_TYPE_DESCR in ('Standard Coupon with Stores', 'Excluded Segment Coupon') then 'Standard Coupon'
+                            when COUPON_PROMO_TYPE_DESCR like '%Coupon Plus Prize%' then 'Coupon Plus'
+                            when COUPON_PROMO_TYPE_DESCR like '%Guest Prize%' then 'Customer Acquisition'
+                            when (COUPON_PROMO_TYPE_DESCR like '%Scratch%')
+                            or (COUPON_PROMO_TYPE_DESCR like '%Roulette%') then 'Scratch/Roulette'
+                            else COUPON_PROMO_TYPE_DESCR
+                        end
+                    ) as COUPON_PROMO_TYPE_DESCR,
+                    coupon_promo_type_sid
+                from UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_REF_COUPON_PROMOTION_TYPE
+            ) promotion_type on promotions.coupon_promo_type_sid = promotion_type.coupon_promo_type_sid
+            left join {{"MAX_TABLE_HIERARCHY"|expand_table_name}} as max_table_hierarchy on max_table_hierarchy.ITEM_SID = receipts.ITEM_SID
+            left join UAPC.DATA_SHARED_LDL.P_LEW_CORE_AC_V_POS_DISCOUNT discount on receipts.discount_sid = discount.discount_sid
+        where RECEIPT_DT >= '{{first_lidl_plus_date_in_scope}}'
+            and RECEIPT_DT < '{{train_date|add_days(7)}}'
+        group by all
+    ) data
+    left join {{"HIERARCHY_UNIQUE"|expand_table_name}} as vat on vat.SRC_ORIG_ITEM_NR = data.SRC_ORIG_ITEM_NR;
