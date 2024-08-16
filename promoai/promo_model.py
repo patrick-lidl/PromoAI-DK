@@ -47,6 +47,7 @@ class PromoModel:
         exponential_decay: float,
         psychological_thresholds: list[float],
         value_to_round_to: float,
+        category_to_pool_with_other_category: dict,
         promo_potential_purchases_curve_by_category_days: DataFrame,
         **kwargs,
     ) -> None:
@@ -58,6 +59,7 @@ class PromoModel:
         self.exponential_decay = exponential_decay
         self.psychological_thresholds = psychological_thresholds
         self.value_to_round_to = value_to_round_to
+        self.category_to_pool_with_other_category = category_to_pool_with_other_category
 
         self.products_in_scope: list[str] = []
 
@@ -84,6 +86,10 @@ class PromoModel:
     def train(self, input_df: DataFrame) -> Tuple[dict[str, dict[str, DataFrame]], dict[str, DataFrame]]:
         output_by_category: dict[str, dict[str, DataFrame]] = {}
         rhat_by_category: dict[str, DataFrame] = {}
+
+        # Pooling is necessary because price elasticities are only calculated for categories in assortment
+        input_df[c.CATEGORY_2] = input_df[c.CATEGORY_2].replace(self.category_to_pool_with_other_category)
+
         for category in [ASSORTMENT, IN_OUT]:
             df = input_df[input_df[c.CATEGORY_1] == category]
 
@@ -94,6 +100,12 @@ class PromoModel:
             df = encode_data(df, mapping_tables)
 
             if category == ASSORTMENT:
+                self.product_categories_assortment = (
+                    df[[get_encoded(c.CATEGORY_2), c.CATEGORY_2]]
+                    .drop_duplicates()
+                    .sort_values(get_encoded(c.CATEGORY_2))[c.CATEGORY_2]
+                    .unique()
+                )
                 stan_input = self.get_stan_input_assortment(df, mapping_tables)
             elif category == IN_OUT:
                 stan_input = self.get_stan_input_in_out(df, mapping_tables, output_by_category[ASSORTMENT])
@@ -158,12 +170,15 @@ class PromoModel:
         }
 
     def get_stan_input_in_out(
-        self, df: DataFrame, mapping_tables: dict[str, DataFrame], output_by_parameter_assortment
+        self,
+        df: DataFrame,
+        mapping_tables: dict[str, DataFrame],
+        output_by_parameter_assortment: dict[str, DataFrame],
     ) -> dict[str, Union[int, list, float, Series, DataFrame]]:
         # simplified products are in/out with just one observation, which means that it is impossible to estimate
         # an uplift, and are handled differently
 
-        def _get_value(parameter: str) -> Union[list, float]:
+        def _get_value_assortment(parameter: str) -> Union[list, float]:
             """
             Handles multivariate vs univariate case of parameter
             """
@@ -176,6 +191,19 @@ class PromoModel:
             else:
                 raise NotImplementedError
 
+        def _get_value_in_out_categories(parameter: str, df: DataFrame) -> list[float]:
+            """
+            Adjusts outputs from assortment to the In & Out product categories
+            """
+            assortment_categories_values = dict(
+                zip(self.product_categories_assortment, _get_value_assortment(parameter))
+            )
+            in_out_categories_values = {
+                category: assortment_categories_values[category]
+                for category in df.sort_values(get_encoded(c.CATEGORY_2))[c.CATEGORY_2].unique()
+            }
+            return list(in_out_categories_values.values())
+
         return (
             self.get_stan_input_assortment(df, mapping_tables)
             | {
@@ -185,17 +213,18 @@ class PromoModel:
                 ).astype(float),
             }
             | {
-                parameter.upper(): _get_value(parameter)
+                parameter.upper(): _get_value_assortment(parameter)
                 for parameter in [
-                    "overall_promo_price_elasticity",
                     "promo_price_sigma",
                     "non_linearity",
                     "sigma",
-                    "generic_elasticity",
-                    "generic_intercept",
                     "thresholds_parameters",
                     "binary_features",
                 ]
+            }
+            | {
+                parameter.upper(): _get_value_in_out_categories(parameter, df)
+                for parameter in ["overall_promo_price_elasticity", "generic_elasticity"]
             }
         )
 
