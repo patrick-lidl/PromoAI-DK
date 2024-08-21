@@ -49,6 +49,7 @@ class PromoModel:
         value_to_round_to: float,
         category_to_pool_with_other_category: dict,
         promo_potential_purchases_curve_by_category_days: DataFrame,
+        non_promo_price_in_out: DataFrame,
         **kwargs,
     ) -> None:
         self.stan_settings = stan_settings
@@ -64,6 +65,7 @@ class PromoModel:
         self.products_in_scope: list[str] = []
 
         self.promo_potential_purchases_curve_by_category_days = promo_potential_purchases_curve_by_category_days
+        self.non_promo_price_in_out = non_promo_price_in_out
 
     def prepare_data(self, baseline_demand: DataFrame, preprocessed_data: DataFrame) -> DataFrame:
         """Prepare data for training by filtering and merging with baseline_demand as well as calculating features"""
@@ -340,6 +342,20 @@ class PromoModel:
         self, df: DataFrame, predict_quantiles: bool = False, lower_interval: float = 0.1, upper_interval: float = 0.9
     ) -> DataFrame:
         out = df.merge(self.baseline_demand, on=[c.SRC_ORIG_ITEM_NR, c.DATE], how="inner", validate="m:1")
+
+        out = out.merge(
+            self.non_promo_price_in_out[[c.SRC_ORIG_ITEM_NR, c.DATE, c.PRICE]].rename(
+                columns={c.PRICE: "THEORETICAL_BASE_PRICE"}
+            ),
+            on=[c.SRC_ORIG_ITEM_NR, c.DATE],
+            how="left",
+            validate="m:1",
+        )
+
+        out[c.PRICE] = out["THEORETICAL_BASE_PRICE"].fillna(out[c.PRICE])
+
+        out[[c.CATEGORY_1, c.PROMO_PRICE, c.PRICE, "THEORETICAL_BASE_PRICE"]]
+        out = out.drop(columns="THEORETICAL_BASE_PRICE")
 
         tables = [
             method(df)

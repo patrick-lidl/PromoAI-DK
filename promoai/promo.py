@@ -2,7 +2,8 @@ from typing import Any
 
 from infrastructure_api import Pipeline
 from pandas.core.api import DataFrame
-from promo_model import PromoModel
+
+from promoai.promo_model import PromoModel
 
 
 class Promo(Pipeline):
@@ -11,10 +12,12 @@ class Promo(Pipeline):
         baseline_demand: DataFrame,
         purchases_prices_promo: DataFrame,
         promo_potential_purchases_curve_by_category_days: DataFrame,
+        non_promo_price_in_out: DataFrame,
     ) -> dict[str, Any]:
         model = PromoModel(
             **self.config,
-            promo_potential_purchases_curve_by_category_days=promo_potential_purchases_curve_by_category_days
+            promo_potential_purchases_curve_by_category_days=promo_potential_purchases_curve_by_category_days,
+            non_promo_price_in_out=non_promo_price_in_out,
         )
 
         df = model.prepare_data(baseline_demand, purchases_prices_promo)
