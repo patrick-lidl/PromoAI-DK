@@ -1,15 +1,18 @@
-import columns as c
 import pandas as pd
-from constants import ASSORTMENT, IN_OUT
 from infrastructure_api import Pipeline
 from pandas.core.api import DataFrame
 
+import promoai.utils.columns as c
 from promoai.promo_model import PromoModel
+from promoai.utils.constants import ASSORTMENT, IN_OUT
 
 
 class PromoPredictions(Pipeline):
     def run_content(
-        self, promo_model: PromoModel, purchases_prices_promo: DataFrame, apt_promo_extract: DataFrame
+        self,
+        promo_model: PromoModel,
+        purchases_prices_promo: DataFrame,
+        apt_promo_extract: DataFrame,
     ) -> dict[str, DataFrame]:
         historical_promo_predictions = promo_model.predict(purchases_prices_promo, predict_quantiles=False)
 

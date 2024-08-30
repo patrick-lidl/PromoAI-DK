@@ -1,9 +1,21 @@
-import columns as c
 import numpy as np
-from constants import ASSORTMENT, GENERAL_LIDL_PLUS_COUPONS, IN_OUT, LIDL_PLUS, SEASON
 from infrastructure_api import Pipeline
-from misc import change_day_to_monday, create_year_week_from_date, full_union, get_salary_week
 from pandas.core.api import DataFrame
+from utils.misc import (
+    change_day_to_monday,
+    create_year_week_from_date,
+    full_union,
+    get_salary_week,
+)
+
+import promoai.utils.columns as c
+from promoai.utils.constants import (
+    ASSORTMENT,
+    GENERAL_LIDL_PLUS_COUPONS,
+    IN_OUT,
+    LIDL_PLUS,
+    SEASON,
+)
 
 
 class Preprocessing(Pipeline):
@@ -33,7 +45,10 @@ class Preprocessing(Pipeline):
         df = self.add_scope_columns_sales(df)
         df = self.add_promo_features(df)
 
-        purchases_prices_promo, non_promo_price_in_out = self.create_non_promo_price_in_out(df, price_index)
+        (
+            purchases_prices_promo,
+            non_promo_price_in_out,
+        ) = self.create_non_promo_price_in_out(df, price_index)
 
         return {
             "preprocessed_data": df,
@@ -106,11 +121,15 @@ class Preprocessing(Pipeline):
         """Add features related to promotion"""
         # Clip promo price to ordinary price, shouldn't happen but happens rarely
         df[c.PROMO_PRICE] = np.where(
-            df[c.PROMO_PRICE].isna(), df[c.PROMO_PRICE], df[[c.PROMO_PRICE, c.PRICE]].min(axis=1)
+            df[c.PROMO_PRICE].isna(),
+            df[c.PROMO_PRICE],
+            df[[c.PROMO_PRICE, c.PRICE]].min(axis=1),
         )
 
         df[c.PROMO_DEPTH] = np.where(
-            df[c.PROMO_PRICE].isna(), df[c.PROMO_PRICE], (df[c.PROMO_PRICE] / df[c.PRICE]).fillna(1)
+            df[c.PROMO_PRICE].isna(),
+            df[c.PROMO_PRICE],
+            (df[c.PROMO_PRICE] / df[c.PRICE]).fillna(1),
         )
         df[c.SALARY_WEEK] = get_salary_week(df[c.DATE])
 
@@ -155,7 +174,12 @@ class Preprocessing(Pipeline):
             c.END_DAY,
         ]
 
-        df = df.merge(apt_promo_extract[_APT_COLUMNS], how="left", on=[c.SRC_ORIG_ITEM_NR, c.DATE], validate="1:1")
+        df = df.merge(
+            apt_promo_extract[_APT_COLUMNS],
+            how="left",
+            on=[c.SRC_ORIG_ITEM_NR, c.DATE],
+            validate="1:1",
+        )
 
         df[c.IS_PROMO] = df[c.IS_PROMO].fillna(False)
         df[c.CAMPAIGN_TYPE] = df[c.CAMPAIGN_TYPE].fillna("NO_CAMPAIGN")
@@ -293,7 +317,8 @@ class Preprocessing(Pipeline):
         purchases_prices_promo = purchases_prices_promo.merge(df[[c.SRC_ORIG_ITEM_NR, c.DATE, _TEMP_PRICE]], how="left")
 
         purchases_prices_promo[c.PRICE] = purchases_prices_promo[c.PRICE].where(
-            purchases_prices_promo[c.CATEGORY_1] != IN_OUT, purchases_prices_promo[_TEMP_PRICE]
+            purchases_prices_promo[c.CATEGORY_1] != IN_OUT,
+            purchases_prices_promo[_TEMP_PRICE],
         )
         purchases_prices_promo = purchases_prices_promo.drop(columns=[_TEMP_PRICE])
         df = df.rename(columns={_TEMP_PRICE: c.PRICE})

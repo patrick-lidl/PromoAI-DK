@@ -3,10 +3,16 @@ import logging
 import os
 from typing import Any
 
-import columns as c
 import pandas as pd
-from constants import DAYS_OF_WEEK, ISO_WEEK, ISO_YEAR, ISO_YEAR_WEEK_WEEK_INDICATION
 from pandas.core.api import DataFrame, Series, Timestamp
+
+import promoai.utils.columns as c
+from promoai.utils.constants import (
+    DAYS_OF_WEEK,
+    ISO_WEEK,
+    ISO_YEAR,
+    ISO_YEAR_WEEK_WEEK_INDICATION,
+)
 
 
 def get_unique_list(ls: list[Any]) -> list[Any]:
@@ -22,7 +28,10 @@ def full_union(*dfs: DataFrame) -> DataFrame:
 
 
 def create_shell(
-    df: DataFrame, id_columns: list[list[str]], value_columns: list[str], fillna: bool = True
+    df: DataFrame,
+    id_columns: list[list[str]],
+    value_columns: list[str],
+    fillna: bool = True,
 ) -> DataFrame:
     out = df[id_columns[0]].drop_duplicates()
     for id in id_columns[1:]:

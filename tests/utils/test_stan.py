@@ -65,5 +65,6 @@ def test_encode_data():
         ],
     )
     pd.testing.assert_frame_equal(
-        data_encoded.sort_values("A").reset_index(drop=True), correct_out_data.sort_values("A").reset_index(drop=True)
+        data_encoded.sort_values("A").reset_index(drop=True),
+        correct_out_data.sort_values("A").reset_index(drop=True),
     )

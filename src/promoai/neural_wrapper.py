@@ -1,13 +1,20 @@
 import warnings
 from typing import List, Optional, Tuple
 
-import columns as c
 import numpy as np
 import pandas as pd
 from infrastructure_api.cache_manager import cache
 from infrastructure_api.config_manager import Config
-from misc import change_day_to_monday, full_union, get_child_subsidy_week, get_salary_week, make_weekly
 from pandas.core.api import DataFrame
+from utils.misc import (
+    change_day_to_monday,
+    full_union,
+    get_child_subsidy_week,
+    get_salary_week,
+    make_weekly,
+)
+
+import promoai.utils.columns as c
 
 warnings.simplefilter(action="ignore", category=pd.errors.PerformanceWarning)
 warnings.simplefilter(action="ignore", category=UserWarning)
@@ -108,7 +115,10 @@ class NeuralWrapper:
         return df[~average_condition], df[average_condition]
 
     def predict(
-        self, steps_to_predict: int, clip_lower: Optional[int] = 0, round_to_integer: bool = True
+        self,
+        steps_to_predict: int,
+        clip_lower: Optional[int] = 0,
+        round_to_integer: bool = True,
     ) -> tuple[DataFrame, DataFrame]:
         df = self.train_data.copy()
 
@@ -224,7 +234,9 @@ class NeuralWrapper:
             how="left",
         )
         daily[self.value_column] *= np.where(
-            (daily["VALUE_WEEKLY"] > 0) * (daily["TOTAL_SUM"] > 0), daily["VALUE_WEEKLY"] / daily["TOTAL_SUM"], 0
+            (daily["VALUE_WEEKLY"] > 0) * (daily["TOTAL_SUM"] > 0),
+            daily["VALUE_WEEKLY"] / daily["TOTAL_SUM"],
+            0,
         )
         daily = daily.drop(columns=["TOTAL_SUM", "MONDAY", "VALUE_WEEKLY"])
         return daily

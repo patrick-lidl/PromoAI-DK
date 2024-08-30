@@ -1,11 +1,12 @@
 # Databricks notebook source
 
-import columns as c
 import plotly.express as px
 import plotly.graph_objects as go
 from infrastructure_api import DataManager
 from infrastructure_api.config_manager import load_configs
 from promo_model import PromoModel
+
+import promoai.utils.columns as c
 
 
 def plot_diagnostics(data_manager):

@@ -1,10 +1,11 @@
-import columns as c
 import pandas as pd
-from constants import ASSORTMENT, IN_OUT, SEASON
 from infrastructure_api import Pipeline
-from misc import change_day_to_monday, full_union
 from neural_wrapper import run_neural_prophet_monthly, run_neural_prophet_weekly
 from pandas.core.api import DataFrame
+from utils.misc import change_day_to_monday, full_union
+
+import promoai.utils.columns as c
+from promoai.utils.constants import ASSORTMENT, IN_OUT, SEASON
 
 
 class BaselineDemandModel(Pipeline):
@@ -57,7 +58,12 @@ class BaselineDemandModel(Pipeline):
     def postprocess_data(self, df: DataFrame, out: DataFrame) -> DataFrame:
         future_dates = pd.DataFrame(
             columns=[c.DATE],
-            data=pd.date_range(df[c.DATE].max(), out[c.YEAR_MONTH].max(), freq="W-MON", inclusive="right"),
+            data=pd.date_range(
+                df[c.DATE].max(),
+                out[c.YEAR_MONTH].max(),
+                freq="W-MON",
+                inclusive="right",
+            ),
         )
         future_dates[c.YEAR_MONTH] = pd.to_datetime(future_dates[c.DATE].dt.strftime("%Y-%m-01"))
 
@@ -158,7 +164,9 @@ class BaselineDemandModel(Pipeline):
         dates_by_item = dates_by_item[[c.DATE, c.SRC_ORIG_ITEM_NR]].explode(c.DATE)
 
         df = dates_by_item.merge(
-            df[[c.SRC_ORIG_ITEM_NR, c.DATE, c.PURCHASES]], how="left", on=[c.DATE, c.SRC_ORIG_ITEM_NR]
+            df[[c.SRC_ORIG_ITEM_NR, c.DATE, c.PURCHASES]],
+            how="left",
+            on=[c.DATE, c.SRC_ORIG_ITEM_NR],
         )
         df = df.merge(df.query("PURCHASES >0")[[c.SRC_ORIG_ITEM_NR]].drop_duplicates())
 
@@ -213,7 +221,9 @@ class BaselineDemandModel(Pipeline):
 
     @staticmethod
     def add_in_out_to_baseline(
-        preprocessed_data: DataFrame, baseline_demand_assortment: DataFrame, volume_index: DataFrame
+        preprocessed_data: DataFrame,
+        baseline_demand_assortment: DataFrame,
+        volume_index: DataFrame,
     ) -> DataFrame:
         df = preprocessed_data[preprocessed_data[c.PROMO_MODEL_IN_SCOPE]]
         df = df[df[c.CATEGORY_1] == IN_OUT]

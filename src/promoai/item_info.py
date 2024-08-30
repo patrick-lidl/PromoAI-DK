@@ -1,7 +1,10 @@
-import columns as c
 import numpy as np
 import pandas as pd
-from constants import (
+from infrastructure_api import Pipeline
+from pandas.core.api import DataFrame
+
+import promoai.utils.columns as c
+from promoai.utils.constants import (
     ADJUSTED_END_DATE_RANGE,
     ASSORTMENT,
     FLOWERS,
@@ -15,15 +18,16 @@ from constants import (
     SEASON,
     SNOWFLAKE_END_DATE_RANGE,
 )
-from infrastructure_api import Pipeline
-from pandas.core.api import DataFrame
 
 
 class ItemInfo(Pipeline):
     tables_to_save_on_snowflake = ["item_info", "active_item_info"]
 
     def run_content(
-        self, item_info_unscoped: DataFrame, item_type: DataFrame, sales_table: DataFrame
+        self,
+        item_info_unscoped: DataFrame,
+        item_type: DataFrame,
+        sales_table: DataFrame,
     ) -> dict[str, DataFrame]:
         item_type = self.preprocess_item_type(item_type)
         df = self.merge_item_type(item_info_unscoped, item_type)
@@ -54,8 +58,17 @@ class ItemInfo(Pipeline):
             .query(f"{c.DAT_REC_START} <= '{pd.to_datetime(self.data_manager.train_date)}'")
             .groupby(c.SRC_ORIG_ITEM_NR, as_index=False)
             .tail(1)
-            .merge(self.create_latest_default_prices(sales_table), how="left", on=c.SRC_ORIG_ITEM_NR)
-            .merge(self.create_latest_buying_prices(sales_table), how="left", on=c.SRC_ORIG_ITEM_NR, validate="1:1")
+            .merge(
+                self.create_latest_default_prices(sales_table),
+                how="left",
+                on=c.SRC_ORIG_ITEM_NR,
+            )
+            .merge(
+                self.create_latest_buying_prices(sales_table),
+                how="left",
+                on=c.SRC_ORIG_ITEM_NR,
+                validate="1:1",
+            )
         )
 
         return active
@@ -77,7 +90,10 @@ class ItemInfo(Pipeline):
 
         df = df.merge(
             seasonality_processed.rename(
-                columns={c.DATE_VALID_FROM: "DATE_FROM_SEASON", c.DATE_VALID_TO: "DATE_TO_SEASON"}
+                columns={
+                    c.DATE_VALID_FROM: "DATE_FROM_SEASON",
+                    c.DATE_VALID_TO: "DATE_TO_SEASON",
+                }
             ),
             how="left",
             on=[c.SRC_ORIG_ITEM_NR],
@@ -90,7 +106,10 @@ class ItemInfo(Pipeline):
 
         # drop dat rec start/end and rename to dat rec start/end
         df = df.drop(columns=["DAT_REC_START", "DAT_REC_END"]).rename(
-            columns={"DATE_FROM_SEASON": c.DAT_REC_START, "DATE_TO_SEASON": c.DAT_REC_END}
+            columns={
+                "DATE_FROM_SEASON": c.DAT_REC_START,
+                "DATE_TO_SEASON": c.DAT_REC_END,
+            }
         )
 
         is_season = ~df["SEASON_NAME"].isna()
@@ -104,7 +123,10 @@ class ItemInfo(Pipeline):
     def preprocess_item_type(item_type: DataFrame) -> DataFrame:
         item_type["DAT_REC_END"] = (
             item_type["DAT_REC_END"]
-            .where(item_type["DAT_REC_END"] != SNOWFLAKE_END_DATE_RANGE, ADJUSTED_END_DATE_RANGE)
+            .where(
+                item_type["DAT_REC_END"] != SNOWFLAKE_END_DATE_RANGE,
+                ADJUSTED_END_DATE_RANGE,
+            )
             .fillna(ADJUSTED_END_DATE_RANGE)
         )
 
@@ -114,10 +136,14 @@ class ItemInfo(Pipeline):
         item_type = item_type[~item_type["BUYING_LIST_TYPE_DESC"].str.contains("Ausgelistet")]
 
         item_type[c.TYPE] = np.where(
-            item_type["BUYING_LIST_TYPE_DESC"].str.contains("Normalsortiment|Saison"), ASSORTMENT, None
+            item_type["BUYING_LIST_TYPE_DESC"].str.contains("Normalsortiment|Saison"),
+            ASSORTMENT,
+            None,
         )
         item_type[c.TYPE] = np.where(
-            item_type["BUYING_LIST_TYPE_DESC"].str.contains("Aktions"), IN_OUT, item_type[c.TYPE]
+            item_type["BUYING_LIST_TYPE_DESC"].str.contains("Aktions"),
+            IN_OUT,
+            item_type[c.TYPE],
         )
 
         item_type = item_type.sort_values(["SRC_ORIG_ITEM_NR", c.DAT_REC_START, c.TYPE])
@@ -140,10 +166,18 @@ class ItemInfo(Pipeline):
         item_type["INTERNAL_GROUP"] = item_type.groupby([c.SRC_ORIG_ITEM_NR])["DIFFERENT_THAN_PREVIOUS"].cumsum()
 
         item_type["ADJUSTED_START_DATE"] = pd.concat(
-            [item_type[c.DAT_REC_START], item_type.groupby(c.SRC_ORIG_ITEM_NR)[c.DAT_REC_END].shift()], axis=1
+            [
+                item_type[c.DAT_REC_START],
+                item_type.groupby(c.SRC_ORIG_ITEM_NR)[c.DAT_REC_END].shift(),
+            ],
+            axis=1,
         ).max(axis=1)
         item_type["ADJUSTED_END_DATE"] = pd.concat(
-            [item_type[c.DAT_REC_END], item_type.groupby(c.SRC_ORIG_ITEM_NR)[c.DAT_REC_START].shift(-1)], axis=1
+            [
+                item_type[c.DAT_REC_END],
+                item_type.groupby(c.SRC_ORIG_ITEM_NR)[c.DAT_REC_START].shift(-1),
+            ],
+            axis=1,
         ).min(axis=1)
 
         item_type = item_type.groupby([c.SRC_ORIG_ITEM_NR, "INTERNAL_GROUP", c.TYPE], as_index=False).agg(
@@ -164,7 +198,11 @@ class ItemInfo(Pipeline):
         ][[c.SRC_ORIG_ITEM_NR]].drop_duplicates()
 
         consistent_articles = (
-            item_type.merge(inconsistent_articles.assign(EXCLUDE=1), how="left", on=c.SRC_ORIG_ITEM_NR)
+            item_type.merge(
+                inconsistent_articles.assign(EXCLUDE=1),
+                how="left",
+                on=c.SRC_ORIG_ITEM_NR,
+            )
             .query("EXCLUDE != 1")
             .drop(columns="EXCLUDE")
         )
@@ -186,7 +224,11 @@ class ItemInfo(Pipeline):
 
     @staticmethod
     def create_categories(item_info: DataFrame) -> DataFrame:
-        rename_columns = {NON_FOOD: NON_FOOD_OLD_NAME, FRUIT_VEG: FRUIT_VEG_OLD_NAME, FLOWERS: FLOWERS_OLD_NAME}
+        rename_columns = {
+            NON_FOOD: NON_FOOD_OLD_NAME,
+            FRUIT_VEG: FRUIT_VEG_OLD_NAME,
+            FLOWERS: FLOWERS_OLD_NAME,
+        }
 
         item_info[c.CATEGORY_1] = np.nan
         for new_name, old_name in rename_columns.items():
@@ -195,7 +237,9 @@ class ItemInfo(Pipeline):
         item_info[c.CATEGORY_1] = item_info[c.CATEGORY_1].fillna(item_info[c.TYPE])
 
         item_info[c.CATEGORY_2] = np.where(
-            item_info[c.CATEGORY_1].isin([FRUIT_VEG, NON_FOOD]), item_info[c.SUB_ITEM_GROUP], item_info[c.ITEM_GROUP]
+            item_info[c.CATEGORY_1].isin([FRUIT_VEG, NON_FOOD]),
+            item_info[c.SUB_ITEM_GROUP],
+            item_info[c.ITEM_GROUP],
         )
 
         return item_info

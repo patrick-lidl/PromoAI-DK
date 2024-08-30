@@ -1,14 +1,15 @@
 import logging
 from typing import Any, Optional, Union
 
-import columns as c
 import numpy as np
 import pandas as pd
 from cmdstanpy import CmdStanMCMC, CmdStanModel
 from infrastructure_api.cache_manager import cache
 from infrastructure_api.config_manager import Config
-from misc import cast_to_efficient_dtypes, get_unique_list
 from pandas.core.api import DataFrame, Series
+from utils.misc import cast_to_efficient_dtypes, get_unique_list
+
+import promoai.utils.columns as c
 
 STAN_DIVERGENT_NAME = "divergent__"
 
@@ -101,7 +102,11 @@ def create_output_data_stan(
     df = (
         df.reset_index()
         .rename(columns={"index": c.DRAWS})
-        .melt(id_vars=[c.DRAWS, STAN_DIVERGENT_NAME], var_name=c.PARAMETER, value_name=c.VALUE)
+        .melt(
+            id_vars=[c.DRAWS, STAN_DIVERGENT_NAME],
+            var_name=c.PARAMETER,
+            value_name=c.VALUE,
+        )
     )
 
     # stan outputs all elements in vectors as a specific variable, e.g. variable[5]
@@ -134,7 +139,9 @@ def create_output_data_stan(
             dimensionality = dimensionality_mapping[parameter]
             current_mapping_table = mapping_tables[dimensionality]
             current_df = current_df.merge(
-                current_mapping_table, left_on=[c.INDEX], right_on=[get_encoded(dimensionality)]
+                current_mapping_table,
+                left_on=[c.INDEX],
+                right_on=[get_encoded(dimensionality)],
             ).drop(columns=[get_encoded(dimensionality), c.INDEX])
 
         else:
@@ -177,7 +184,10 @@ def validate_input(stan_input):
 
 
 def sample_stan_model(
-    stan_settings: Config, stan_file: str, stan_input: dict[str, Any], force_compile: bool = False
+    stan_settings: Config,
+    stan_file: str,
+    stan_input: dict[str, Any],
+    force_compile: bool = False,
 ) -> CmdStanMCMC:
     """Compiles if needed (otherwise will use cache) then samples
 
@@ -264,22 +274,38 @@ def create_mcmc_correlation(
         data[c.CORRELATION] = data[get_first(c.VALUE)] * data[get_second(c.VALUE)]
 
         if plot.parameter_1 == plot.parameter_2:
-            index_columns = [get_first(parameter_1_dimensionality), get_second(parameter_2_dimensionality)]
+            index_columns = [
+                get_first(parameter_1_dimensionality),
+                get_second(parameter_2_dimensionality),
+            ]
 
         else:
             index_columns = get_unique_list(
-                [parameter for parameter in [parameter_1_dimensionality, parameter_2_dimensionality] if parameter]
+                [
+                    parameter
+                    for parameter in [
+                        parameter_1_dimensionality,
+                        parameter_2_dimensionality,
+                    ]
+                    if parameter
+                ]
             )
 
         output[plot.parameter_1 + "_" + plot.parameter_2] = data.groupby(
-            [get_first(c.PARAMETER), get_second(c.PARAMETER)] + index_columns, as_index=False
+            [get_first(c.PARAMETER), get_second(c.PARAMETER)] + index_columns,
+            as_index=False,
         )[c.CORRELATION].mean()
 
     _ABSOLUTE_CORRELATION = "ABSOLUTE_CORRELATION"
     return (
         pd.concat(
             [
-                table.assign(**{c.PARAMETER: table_name, _ABSOLUTE_CORRELATION: table[c.CORRELATION].abs()})
+                table.assign(
+                    **{
+                        c.PARAMETER: table_name,
+                        _ABSOLUTE_CORRELATION: table[c.CORRELATION].abs(),
+                    }
+                )
                 for table_name, table in output.items()
             ]
         )

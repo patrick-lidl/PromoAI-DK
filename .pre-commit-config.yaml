@@ -15,25 +15,21 @@ repos:
   - id: end-of-file-fixer
   - id: requirements-txt-fixer
   - id: no-commit-to-branch
-- repo: https://github.com/charliermarsh/ruff-pre-commit
-  rev: 'v0.5.0'
+- repo: https://github.com/astral-sh/ruff-pre-commit
+  # Ruff version.
+  rev: v0.6.1
   hooks:
+    # Run the linter.
     - id: ruff
       args:
         - --fix
-# code formatting
-- repo: https://github.com/psf/black
-  rev: 23.3.0
-  hooks:
-  - id: black
-    types: [text]
-    files: \.pyi?$
-# sorts the imports alphabetically and automatically separated into sections and by type
-- repo: https://github.com/pycqa/isort
-  rev: 5.12.0
-  hooks:
-    - id: isort
-      args: ["--profile", "black"]
+      files: src/.*\.py$
+    # Run the formatter.
+    - id: ruff
+      args: ["check", "--select", "I", "--fix"]
+      files: src/.*\.py$
+    - id: ruff-format
+      files: src/.*\.py$
 - repo: https://github.com/pre-commit/mirrors-mypy
   rev: v1.10.0
   hooks:

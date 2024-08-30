@@ -64,7 +64,10 @@ class MockDataManager:
         if table_name == "promo_model":
             return MockPromoModel()
         elif table_name == "non_promo_price_in_out":
-            return pd.DataFrame(columns=["SRC_ORIG_ITEM_NR", c.DATE, "PRICE"], data=[[test_item_in_out, DATA_DATE, 33]])
+            return pd.DataFrame(
+                columns=["SRC_ORIG_ITEM_NR", c.DATE, "PRICE"],
+                data=[[test_item_in_out, DATA_DATE, 33]],
+            )
         elif table_name == "active_item_info":
             return pd.DataFrame(
                 data=[

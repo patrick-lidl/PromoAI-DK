@@ -1,8 +1,14 @@
-import columns as c
 import pandas as pd
 from infrastructure_api import Pipeline
-from misc import change_day_to_monday, create_shell, create_year_week_from_date, full_union
 from pandas.core.api import DataFrame
+from utils.misc import (
+    change_day_to_monday,
+    create_shell,
+    create_year_week_from_date,
+    full_union,
+)
+
+import promoai.utils.columns as c
 
 
 class PromoPotential(Pipeline):
@@ -93,8 +99,14 @@ class PromoPotential(Pipeline):
         )[c.CURVE].transform("sum")
 
         days = full_union(
-            pd.DataFrame(index=["START_DAY"], data=[range(len(self.config.days_of_week_stores_opened))]).T,
-            pd.DataFrame(index=["END_DAY"], data=[range(len(self.config.days_of_week_stores_opened))]).T,
+            pd.DataFrame(
+                index=["START_DAY"],
+                data=[range(len(self.config.days_of_week_stores_opened))],
+            ).T,
+            pd.DataFrame(
+                index=["END_DAY"],
+                data=[range(len(self.config.days_of_week_stores_opened))],
+            ).T,
         ).query(f"{c.START_DAY} <= {c.END_DAY}")
 
         days["DAY"] = days.apply(lambda x: range(x[c.START_DAY], x[c.END_DAY] + 1), axis=1)
