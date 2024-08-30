@@ -77,6 +77,7 @@ class AptPreProcessorBase:
         filters_to_apply: dict[str, bool],
         additional_columns_to_load: Optional[dict[str, str]] = None,
         extra_columns_to_keep: Optional[list[str]] = None,
+        date_input_format: str = "%d.%m.%Y",
     ) -> None:
         """Inits the instance."""
         self.country = country_short
@@ -200,12 +201,13 @@ class AptPreProcessorBase:
         df["DATE"] = pd.to_datetime(df["YEAR_WEEK"].str[0:3] + "20" + df["YEAR_WEEK"].str[3:] + "1", format="%V/%G%w")
         df["DATE"] = pd.to_datetime(df["DATE"].dt.strftime("%G%V") + "1", format="%G%V%w").fillna(
             pd.to_datetime(
-                pd.to_datetime(df["valid_from"], format="%d.%m.%Y").dt.strftime("%G%V") + "1", format="%G%V%w"
+                pd.to_datetime(df["valid_from"], format=self.date_input_format).dt.strftime("%G%V") + "1",
+                format="%G%V%w",
             )
         )
 
-        df["FIRST_PROMO_DAY"] = pd.to_datetime(df["valid_from"], format="%d.%m.%Y").clip(df["DATE"])
-        df["LAST_PROMO_DAY"] = pd.to_datetime(df["valid_to"], format="%d.%m.%Y").clip(
+        df["FIRST_PROMO_DAY"] = pd.to_datetime(df["valid_from"], format=self.date_input_format).clip(df["DATE"])
+        df["LAST_PROMO_DAY"] = pd.to_datetime(df["valid_to"], format=self.date_input_format).clip(
             upper=df["DATE"] + pd.DateOffset(days=6)
         )
 

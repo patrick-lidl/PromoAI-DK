@@ -16,5 +16,6 @@ filters_to_apply:
   filter_unit_prognosis_at_least_one: true
   filter_only_food: true
 default_vat: 0.12
-start_date: '2021-01-01'
-end_date: '2025-01-01'
+start_date: "2021-01-01"
+end_date: "2025-01-01"
+date_input_format: "%d.%m.%Y"

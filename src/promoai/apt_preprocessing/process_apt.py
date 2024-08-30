@@ -16,6 +16,7 @@ class ProcessApt(Pipeline):
             binary_feature_conditions=self.config.binary_feature_conditions,
             remove_row_entries_where_column_is_non_nullable=self.config.remove_row_entries_where_column_is_non_nullable,
             filters_to_apply=self.config.filters_to_apply,
+            date_input_format=self.config.date_input_format,
         ).apt_promoai_pd
 
         apt_preprocess = apt_preprocess.merge(
