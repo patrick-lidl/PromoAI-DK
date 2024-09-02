@@ -13,17 +13,17 @@ from IPython.display import display as display_ipython
 from ipywidgets import HTML, GridBox, HBox, Layout, Output, VBox, Widget
 from pandas.core.api import DataFrame, Series
 from plotly.subplots import make_subplots
-from promo_model import PromoModel
-from utils.misc import (
+
+import promoai.utils.columns as c
+from promoai.dashboard.widget_manager import WidgetManager, make_interactive
+from promoai.promo_model import PromoModel
+from promoai.utils.constants import ASSORTMENT, IN_OUT, ISO_YEAR_WEEK
+from promoai.utils.misc import (
     convert_year_week_to_date,
     get_closest_value,
     get_train_date,
     make_columns_in_order,
 )
-
-import promoai.utils.columns as c
-from promoai.dashboard.widget_manager import WidgetManager, make_interactive
-from promoai.utils.constants import ASSORTMENT, IN_OUT, ISO_YEAR_WEEK
 
 BORDER = HTML('<div style="width: 20px; height: 10px; border: 1px solid black; opacity: 0;"></div>')
 

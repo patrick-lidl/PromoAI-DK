@@ -1,5 +1,6 @@
 from ipywidgets import Dropdown, ToggleButton
-from widget_manager import WidgetManager, make_interactive
+
+from promoai.dashboard.widget_manager import WidgetManager, make_interactive
 
 
 class TestWidgetManager(WidgetManager):

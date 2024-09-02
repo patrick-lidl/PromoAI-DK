@@ -1,0 +1,82 @@
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - src/*
+      - tests/*
+pr:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - src/*
+      - tests/*
+
+variables:
+  - name: projectId
+    value: cop
+  - name: projectCountry
+    value: xx
+  - name: pythonVersion
+    value: 3.10
+  - name: deploymentStage
+    value: DEV
+  - name: deploymentStageShort
+    value: e
+
+resources:
+  containers:
+    - container: uapc-base
+      image: schwarzit-xx-sit-uapc-plf-public-docker-local.jfrog.io/uapc-project:v0.5.0
+      endpoint: uapc-sc-dcr_plf-public
+
+stages:
+  - template: init.yaml
+
+  - stage: continuous_integration
+    displayName: Continuous Integration of Modules
+    dependsOn: init
+    pool:
+      vmImage: ubuntu-latest
+    variables:
+      deploymentLabel: $[ stageDependencies.init.labels_and_credentials.outputs['labels.deploymentLabel'] ]
+      artifactoryUser: $[ stageDependencies.init.labels_and_credentials.outputs['credentials.artifactoryUser'] ]
+      artifactoryApiKey: $[ stageDependencies.init.labels_and_credentials.outputs['credentials.artifactoryApiKey'] ]
+    jobs:
+      - deployment: ci
+        displayName: "CI"
+        environment: $(deploymentStage)
+        workspace:
+          clean: all
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  fetchDepth: 0
+
+                - bash: |
+                    python$(pythonVersion) -m venv env && source ./env/bin/activate && python -m pip install --upgrade pip && python -m pip install pre-commit pytest poetry==1.8.2
+
+                  env:
+                    PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
+                  displayName: "Create python venv & install dependencies"
+
+                - bash: |
+                    source ./env/bin/activate && poetry export -f requirements.txt --without-hashes | tail -n +4 > requirements.txt && python -m pip install -r requirements.txt && python -m pip install --no-deps -e .
+                  env:
+                    PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
+                    PIP_EXTRA_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple
+
+                  displayName: "Install module dependencies"
+
+                - bash: |
+                    source ./env/bin/activate && pre-commit install && pre-commit run --files *
+                  displayName: "Install & run pre-commit"
+
+                - bash: |
+                    source ./env/bin/activate && python -m pytest tests
+                  displayName: "Run tests"

@@ -1,12 +1,6 @@
 import numpy as np
 from infrastructure_api import Pipeline
 from pandas.core.api import DataFrame
-from utils.misc import (
-    change_day_to_monday,
-    create_year_week_from_date,
-    full_union,
-    get_salary_week,
-)
 
 import promoai.utils.columns as c
 from promoai.utils.constants import (
@@ -15,6 +9,12 @@ from promoai.utils.constants import (
     IN_OUT,
     LIDL_PLUS,
     SEASON,
+)
+from promoai.utils.misc import (
+    change_day_to_monday,
+    create_year_week_from_date,
+    full_union,
+    get_salary_week,
 )
 
 

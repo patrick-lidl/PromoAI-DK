@@ -1,5 +1,6 @@
 import pandas as pd
-from stan import create_mapping, encode_data, get_encoded
+
+from promoai.stan import create_mapping, encode_data, get_encoded
 
 
 def test_create_mapping():

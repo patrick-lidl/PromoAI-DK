@@ -4,7 +4,9 @@ from typing import Tuple, Union
 import numpy as np
 import pandas as pd
 from pandas.core.api import DataFrame, Series
-from stan import (
+
+import promoai.utils.columns as c
+from promoai.stan import (
     create_mapping,
     create_output_data_stan,
     create_rhat_table,
@@ -12,10 +14,8 @@ from stan import (
     get_encoded,
     sample_stan_model,
 )
-from utils.misc import full_union, get_salary_week
-
-import promoai.utils.columns as c
 from promoai.utils.constants import ASSORTMENT, IN_OUT
+from promoai.utils.misc import full_union, get_salary_week
 
 
 class PromoModel:

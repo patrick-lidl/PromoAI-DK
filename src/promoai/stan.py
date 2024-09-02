@@ -7,9 +7,9 @@ from cmdstanpy import CmdStanMCMC, CmdStanModel
 from infrastructure_api.cache_manager import cache
 from infrastructure_api.config_manager import Config
 from pandas.core.api import DataFrame, Series
-from utils.misc import cast_to_efficient_dtypes, get_unique_list
 
 import promoai.utils.columns as c
+from promoai.utils.misc import cast_to_efficient_dtypes, get_unique_list
 
 STAN_DIVERGENT_NAME = "divergent__"
 

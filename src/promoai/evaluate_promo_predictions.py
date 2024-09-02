@@ -1,8 +1,8 @@
 from infrastructure_api import Pipeline
 from pandas.core.api import DataFrame
-from utils.misc import create_year_week_from_date
 
 import promoai.utils.columns as c
+from promoai.utils.misc import create_year_week_from_date
 
 
 class EvaluatePromoPredictions(Pipeline):

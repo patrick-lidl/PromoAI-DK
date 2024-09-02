@@ -2,10 +2,10 @@ import pandas as pd
 from infrastructure_api import Pipeline
 from neural_wrapper import run_neural_prophet_monthly, run_neural_prophet_weekly
 from pandas.core.api import DataFrame
-from utils.misc import change_day_to_monday, full_union
 
 import promoai.utils.columns as c
 from promoai.utils.constants import ASSORTMENT, IN_OUT, SEASON
+from promoai.utils.misc import change_day_to_monday, full_union
 
 
 class BaselineDemandModel(Pipeline):

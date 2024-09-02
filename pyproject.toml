@@ -28,7 +28,7 @@ infrastructure_api = "^1.1.1"
 comm = "^0.2.2"
 psutil = "^6.0.0"
 colorlog = "*"
-
+ipywidgets = "~7.7.2"
 
 [tool.poetry.group.dev.dependencies]
 nbformat = "*"
@@ -42,7 +42,6 @@ types-PyYAML = "*"
 [tool.poetry.group.interactive.dependencies]
 ipykernel = "~6.29.3"
 ipython = "~8.14.0"
-ipywidgets = "~7.7.2"
 jupyterlab-widgets = "~1.0.0"
 jupyter_core = "~5.2.0"
 jupyter-client = "~7.3.4"
@@ -82,6 +81,8 @@ line-length = 120
 
 # Assume Python 3.10.
 target-version = "py310"
+
+src = ["src"]
 
 [tool.ruff.lint]
 # Allow unused variables when underscore-prefixed.

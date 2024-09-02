@@ -1,11 +1,12 @@
 import warnings
 
-import columns as c
 import pandas as pd
 import pytest
 from infrastructure_api.config_manager import load_configs
-from promo_dashboard import AMOUNT_COLUMNS, WidgetsPromoAI
-from promo_model import PromoModel
+
+import promoai.utils.columns as c
+from promoai.dashboard.promo_dashboard import AMOUNT_COLUMNS, WidgetsPromoAI
+from promoai.promo_model import PromoModel
 
 
 # NOTE: ipywidgets contains a lot of deprecated uses of traitlets, which is why we ignore warnings

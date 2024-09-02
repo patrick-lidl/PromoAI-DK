@@ -6,15 +6,15 @@ import pandas as pd
 from infrastructure_api.cache_manager import cache
 from infrastructure_api.config_manager import Config
 from pandas.core.api import DataFrame
-from utils.misc import (
+
+import promoai.utils.columns as c
+from promoai.utils.misc import (
     change_day_to_monday,
     full_union,
     get_child_subsidy_week,
     get_salary_week,
     make_weekly,
 )
-
-import promoai.utils.columns as c
 
 warnings.simplefilter(action="ignore", category=pd.errors.PerformanceWarning)
 warnings.simplefilter(action="ignore", category=UserWarning)
