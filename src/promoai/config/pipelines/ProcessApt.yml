@@ -1,21 +1,16 @@
-binary_feature_conditions:
-  Gable:
-    storePlacement: "%Gondelkopf%"
-  PAGE_ONE:
-    media_placement_NAT: "%Titelseite"
-    media_placement_INT: "%Titelseite%"
-  TV:
-    media_placement_NAT: "%TV"
-    media_placement_INT: "%TV%"
-  BILLBOARD:
-    media_placement_NAT: "%illboard"
-    media_placement_INT: "%illboard%"
-remove_row_entries_where_column_is_non_nullable: true
 filters_to_apply:
-  filter_discount_price_not_zero: true
-  filter_unit_prognosis_at_least_one: true
-  filter_only_food: true
+  remove_row_entries_where_column_is_non_nullable: false
+  filter_discount_price_zero: true
+  filter_unit_prognosis_at_least_one: false
+campaigns_type_to_exclude: ".*NYÖPPNING.*|.*SPECIALKAMPANJ.*|.*TNS.*"
 default_vat: 0.12
 start_date: "2021-01-01"
 end_date: "2025-01-01"
 date_input_format: "%d.%m.%Y"
+binary_feature_conditions:
+  MULTI_BUY: ".* FÖR .*"
+  MAX_BUY: ".*MAX.*"
+  GABLE: ".*GAVEL.*|.*GONDELKOPF.*"
+  TV: ".*TV.*"
+  BILLBOARD: ".*SKYLTNING UTANFÖR BUTIK.*"
+  IN_AD: "^(?!.*EJ I REKLAM).*"

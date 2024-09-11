@@ -115,12 +115,7 @@ def transform_raw_promotionitem(
     data = _set_default_valid_to_if_missing(data=data)
     data = _remove_row_entries_where_column_is_non_nullable(data=data)
     data = _convert_media_placement_list_to_string(data=data)
-    (
-        data_INT,
-        data_NAT,
-        data,
-    ) = _get_latest_promotion_entries_with_deleted_promotions_excluded(data=data)
-    data = _get_media_placements(data_INT, data_NAT, data)
+    data = _get_latest_promotion_entries_with_deleted_promotions_excluded(data)
     data = _filter_by_time_horizon(data, start_date, end_date)
     data = _explode_dates(data=data)
     data = _flag_duplicate_promotions(data=data)
@@ -246,76 +241,35 @@ def _convert_media_placement_list_to_string(data: DataFrame) -> DataFrame:
     return data.withColumn("media_placement_list", F.concat_ws(", ", F.col("media_placement_list")))
 
 
-def _get_latest_promotion_entries_with_deleted_promotions_excluded(
-    data: DataFrame,
-) -> tuple[DataFrame, DataFrame, DataFrame]:
-    """
-    Get each promotions' latest entries that were not flagged as deleted.
+def _get_latest_promotion_entries_with_deleted_promotions_excluded(data: DataFrame) -> DataFrame:
+    data = data.filter(F.col("deleted_at").isNull())
 
-    Three entries are obtained: Two for each Werbemittel types (INT & NAT),
-    as well as the most recent disregarding Werbemittel types.
+    def _get_last_row(data: DataFrame) -> DataFrame:
+        return (
+            data.withColumn(
+                "_row_number",
+                F.row_number().over(
+                    Window.partitionBy("promotion_id").orderBy(F.desc("dm_at"), F.desc("source_loaded_at"))
+                ),
+            )
+            .filter(F.col("_row_number") == 1)
+            .drop("_row_number")
+        )
 
-    Args:
-        data (DataFrame): promotion data
-
-    Returns:
-        Three DataFrames with the latest entry for each promotion, depending on media_placement type:
-        1. promotion data with only latest entries, where media_placement_type is "INT"
-        2. promotion data with only latest entries, where media_placement_type is "NAT"
-        3. promotion data with only latest entries, disregarding media_placement_type
-
-    """
-    _row_number = "_row_number"
-    window_spec = Window.partitionBy("promotion_id").orderBy(F.desc("dm_at"))
-    latest_active_promotion_entry_INT = (
-        (F.col(_row_number) == 1) & (F.col("deleted_at").isNull()) & (F.col("media_placement_type") == "INT")
-    )
-    latest_active_promotion_entry_NAT = (
-        (F.col(_row_number) == 1) & (F.col("deleted_at").isNull()) & (F.col("media_placement_type") == "NAT")
-    )
-
-    latest_active_promotion_entry = (F.col(_row_number) == 1) & (F.col("deleted_at").isNull())
-
-    windowed_data = data.withColumn(_row_number, F.row_number().over(window_spec))
-    return (
-        windowed_data.filter(latest_active_promotion_entry_INT).drop(_row_number),
-        windowed_data.filter(latest_active_promotion_entry_NAT).drop(_row_number),
-        windowed_data.filter(latest_active_promotion_entry).drop(_row_number),
-    )
-
-
-def _get_media_placements(data_INT: DataFrame, data_NAT: DataFrame, data: DataFrame) -> DataFrame:
-    """
-    Use the two latest entries of each Werbemittel Type to create columns media_placement_NAT and media_placement_INT.
-
-    Args:
-        data_INT (DataFrame): promotion data containing last entry for each promotion
-        where media_placement_type is "INT"
-        data_NAT (DataFrame): promotion data containing last entry for each promotion
-        where media_placement_type is "NAT"
-        data (DataFrame): promotion data containing last entry for each promotion disregarding media_placement_type
-
-    Returns:
-        A DataFrame of promotion data with added media placement columns.
-
-    """
-    data = data.drop("media_placement_list")
-    data = data.join(
-        data_NAT.select(
+    media_types = ["INT", "NAT"]
+    media_data = [
+        _get_last_row(data.filter(F.col("media_placement_type") == media_type)).select(
             F.col("promotion_id"),
-            F.col("media_placement_list").alias("media_placement_NAT"),
-        ),
-        on="promotion_id",
-        how="left",
-    )
-    data = data.join(
-        data_INT.select(
-            F.col("promotion_id"),
-            F.col("media_placement_list").alias("media_placement_INT"),
-        ),
-        on="promotion_id",
-        how="left",
-    )
+            F.col("media_placement_list").alias(f"media_placement_{media_type}"),
+        )
+        for media_type in media_types
+    ]
+
+    data = _get_last_row(data.drop("media_placement_list"))
+
+    for current in media_data:
+        data = data.join(current, on="promotion_id", how="left")
+
     return data
 
 
@@ -336,8 +290,7 @@ def _filter_by_time_horizon(
          A Dataframe of promotion data which are in a specified time horizon
 
     """
-    time_horizon_data = data.filter(F.col("valid_from") >= start_date)
-    return time_horizon_data.filter(F.col("valid_to") <= end_date)
+    return data.filter(F.col("valid_from") >= start_date).filter(F.col("valid_to") <= end_date)
 
 
 def _explode_dates(data: DataFrame) -> DataFrame:

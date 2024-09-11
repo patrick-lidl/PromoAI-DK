@@ -8,10 +8,8 @@ from lia_utils_prep import (
     _convert_media_placement_list_to_string,
     _filter_by_time_horizon,
     _get_latest_promotion_entries_with_deleted_promotions_excluded,
-    _get_media_placements,
     _get_renamed_casted_mandatory_columns,
     _set_default_valid_to_if_missing,
-    transform_raw_promotionitem,
 )
 
 # no requirement to have pyspark installed locally
@@ -36,13 +34,14 @@ COLUMNS_OF_INTEREST = {
     "promotionItem_item_promotionSubDomain_shortDescription": "AKTIONS_CATEGORY",  # "Aktionsunterbereich"
     "promotionItem_promotionAction_promotionActionPlanning_storePlacement_description": "storePlacement",
     "promotionItem_promotionAction_flyerPosition": "FLYER_POSITION",
-    "promotionItem_promotionAction_CampaignName": "CAMPAIGN_TYPE",
+    "promotionItem_promotionAction_CampaignName": "KAMPAGNE",
     "promotionItem_figures_periodFigures_salesAmount_lPlus": "LIDL_PLUS_PROGNOSIS",
     "promotionItem_figures_periodFigures_advertisingWeek": "YEAR_WEEK",
     "promotionItem_palettFactor": "PACKAGE_BY_PALLET",
-    "promotionItem_figures_periodFigures_amountTotal": "CAMPAING_AMOUNT",
+    "promotionItem_figures_periodFigures_amountTotal": "CAMPAIGN_AMOUNT",
     "promotionItem_figures_periodFigures_plannedPriceReduction_lPlus": "LP billiger %",  # has weird entries
     "promotionItem_caseSize": "ITEM_BY_PACKAGE",
+    "promotionItem_item_promotionDomain_shortDescription": "promotion_domain",
 }
 
 DEFAULT_COLUMNS_TO_KEEP = [
@@ -50,17 +49,22 @@ DEFAULT_COLUMNS_TO_KEEP = [
     "PROMO_PRICE",
     "PRICE",
     "FLYER_POSITION",
-    "YEAR_WEEK",
     "LIDL_PLUS_PROGNOSIS",
-    "CAMPAING_AMOUNT",
+    "CAMPAIGN_AMOUNT",
     "LIDL_PLUS_PRICE",
     "START_DAY",
     "END_DAY",
     "IS_PROMO",
-    "CAMPAIGN_TYPE",
     "ITEM_BY_PACKAGE",
     "PACKAGE_BY_PALLET",
-    "COMMENT",
+    "COMMENT_FULL",
+    "FIRST_PROMO_DAY",
+    "LAST_PROMO_DAY",
+    "DATE",
+    "PAGE_ONE",
+    "YEAR_WEEK",
+    "CAMPAIGN_TYPE",
+    "promotion_domain",
 ]
 
 
@@ -72,12 +76,12 @@ class AptPreProcessorBase:
         country_short: str,
         start_date: str,
         end_date: str,
-        remove_row_entries_where_column_is_non_nullable: bool,
-        binary_feature_conditions: dict[str, dict[str, str]],
+        binary_feature_conditions: dict[str, str],
         filters_to_apply: dict[str, bool],
         additional_columns_to_load: Optional[dict[str, str]] = None,
         extra_columns_to_keep: Optional[list[str]] = None,
         date_input_format: str = "%d.%m.%Y",
+        campaigns_type_to_exclude: Optional[str] = None,
     ) -> None:
         """Inits the instance."""
         self.country = country_short
@@ -86,10 +90,11 @@ class AptPreProcessorBase:
         self.columns_to_load = COLUMNS_OF_INTEREST | (additional_columns_to_load or {})
         self.columns_to_keep = DEFAULT_COLUMNS_TO_KEEP + (extra_columns_to_keep or [])
 
-        self.remove_row_entries_where_column_is_non_nullable = remove_row_entries_where_column_is_non_nullable
         self.binary_feature_conditions = binary_feature_conditions
         self.filters_to_apply = filters_to_apply
+        self.date_input_format = date_input_format
         self.spark = SparkSession.builder.getOrCreate()
+        self.campaigns_type_to_exclude = campaigns_type_to_exclude
 
     @property
     def table_path(self):
@@ -112,27 +117,24 @@ class AptPreProcessorBase:
         data = _get_renamed_casted_mandatory_columns(data, self.columns_to_load)
         data = _set_default_valid_to_if_missing(data)
 
-        if self.remove_row_entries_where_column_is_non_nullable:
+        if self.filters_to_apply["remove_row_entries_where_column_is_non_nullable"]:
             data = self._remove_row_entries_where_column_is_non_nullable(data)
 
         data = _filter_by_time_horizon(data, self.start_date, self.end_date)
 
-        if self.filters_to_apply["filter_discount_price_not_zero"]:
-            data = self._filter_discount_price_not_zero(data)
+        if self.filters_to_apply["filter_discount_price_zero"]:
+            data = self._filter_discount_price_zero(data)
 
         if self.filters_to_apply["filter_unit_prognosis_at_least_one"]:
             data = self._filter_unit_prognosis_at_least_one(data)
 
-        if self.filters_to_apply["filter_only_food"]:
-            data = self._filter_only_food(data)
+        if self.campaigns_type_to_exclude:
+            data = data.filter(~F.upper(F.col("KAMPAGNE")).rlike(self.campaigns_type_to_exclude))
 
         data = _convert_media_placement_list_to_string(data)
-        data_INT, data_NAT, data_BASE = _get_latest_promotion_entries_with_deleted_promotions_excluded(data)
-        data = _get_media_placements(data_INT, data_NAT, data_BASE)
+        data = _get_latest_promotion_entries_with_deleted_promotions_excluded(data)
 
-        df_apt = transform_raw_promotionitem(data, self.start_date, self.end_date, self.columns_to_load)
-
-        return df_apt
+        return data
 
     @staticmethod
     def _remove_row_entries_where_column_is_non_nullable(data: DataFrame) -> DataFrame:
@@ -142,51 +144,33 @@ class AptPreProcessorBase:
         return data.filter(~conditions)
 
     @staticmethod
-    def _filter_discount_price_not_zero(data: DataFrame) -> DataFrame:
+    def _filter_discount_price_zero(data: DataFrame) -> DataFrame:
         return data.filter(F.col("discount_price").__ne__(0))
 
     @staticmethod
     def _filter_unit_prognosis_at_least_one(data: DataFrame) -> DataFrame:
-        return data.filter(F.col("CAMPAING_AMOUNT").__gt__(1))
+        return data.filter(F.col("CAMPAIGN_AMOUNT").__gt__(1))
 
-    @staticmethod
-    def _filter_only_food(data: DataFrame) -> DataFrame:
-        return data.filter(F.col("promotion_domain").__gt__(1))
-
-    def _add_binary_features(self) -> DataFrame:
+    def _add_binary_features(self, df: DataFrame) -> DataFrame:
         """Adds binary features 'GABLE', 'TV', 'BILLBOARD' and 'PAGE_ONE' to preprocessed apt-data.
 
-        This method might be overwritten by a subclass to accomodate for country specific entries.
+        This method might be overwritten by a subclass to accommodate for country specific entries.
         """
-        return self.apt_preprocessed.withColumns(
-            {
-                name: F.when(
-                    reduce(or_, (F.col(column).like(value) for column, value in condition.items())),
-                    1,
-                ).otherwise(0)
-                for name, condition in self.binary_feature_conditions.items()
-            }
-        )
+
+        for new_column, value in self.binary_feature_conditions.items():
+            df[new_column] = df["COMMENT_FULL"].astype(str).str.upper().str.contains(value, regex=True) * 1
+
+        return df
 
     @cached_property
     def apt_preprocessed(self) -> DataFrame:
         """Preprocessed apt_data."""
         return self._preprocess_spark()
 
-    @cached_property
-    def apt_promoai(self) -> DataFrame:
-        """Apt_data ready for promoai."""
-        return self._add_binary_features()
-
     def _pandas_preprocessing(self) -> pd.DataFrame:
         """Preprocessing functions that are performed in pandas"""
-        df = self.apt_promoai.toPandas()
 
-        # The deduplication might make sense here.
-
-        # Also select only the relevant columns.
-
-        df = self.apt_promoai.withColumns(
+        df = self.apt_preprocessed.withColumns(
             {
                 "PRICE": F.col("default_price").cast(T.FloatType()),
                 "PROMO_PRICE": F.col("discount_price").cast(T.FloatType()),
@@ -194,32 +178,64 @@ class AptPreProcessorBase:
             }
         ).toPandas()
 
-        df["START_DAY"] = pd.to_datetime(df["valid_from"]).dt.strftime("%a").str.upper()
-        df["END_DAY"] = pd.to_datetime(df["valid_to"]).dt.strftime("%a").str.upper()
+        df["FIRST_PROMO_DAY"] = pd.to_datetime(df["valid_from"])
+        df["LAST_PROMO_DAY"] = pd.to_datetime(df["valid_to"])
+        # if promo is over several weeks, split it into two or more weeks
+        df["DATE"] = df.apply(
+            lambda row: pd.date_range(
+                start=pd.to_datetime(row["FIRST_PROMO_DAY"].strftime("%G%V") + "1", format="%G%V%w"),
+                end=row["LAST_PROMO_DAY"],
+                freq="W-MON",
+            ),
+            axis=1,
+        )
+        df = df.explode("DATE").reset_index(drop=True)
+        df["DATE"] = df["DATE"].fillna(pd.to_datetime(df["FIRST_PROMO_DAY"].dt.strftime("%G%V") + "1", format="%G%V%w"))
+
+        df["START_DAY"] = pd.to_datetime(df["FIRST_PROMO_DAY"]).dt.strftime("%a").str.upper()
+        df["END_DAY"] = pd.to_datetime(df["LAST_PROMO_DAY"]).dt.strftime("%a").str.upper()
         df["DAYS_WITH_PROMO"] = (pd.to_datetime(df["valid_to"]) - pd.to_datetime(df["valid_from"])).dt.days.__add__(1)
 
-        df["DATE"] = pd.to_datetime(df["YEAR_WEEK"].str[0:3] + "20" + df["YEAR_WEEK"].str[3:] + "1", format="%V/%G%w")
-        df["DATE"] = pd.to_datetime(df["DATE"].dt.strftime("%G%V") + "1", format="%G%V%w").fillna(
-            pd.to_datetime(
-                pd.to_datetime(df["valid_from"], format=self.date_input_format).dt.strftime("%G%V") + "1",
-                format="%G%V%w",
-            )
-        )
-
-        df["FIRST_PROMO_DAY"] = pd.to_datetime(df["valid_from"], format=self.date_input_format).clip(df["DATE"])
-        df["LAST_PROMO_DAY"] = pd.to_datetime(df["valid_to"], format=self.date_input_format).clip(
-            upper=df["DATE"] + pd.DateOffset(days=6)
-        )
-
-        df["CAMPAIGN_TYPE"] = np.where(df["CAMPAIGN_TYPE"].str.upper().str.contains(r"PLUS|\+"), "LIDL_PLUS", "NORMAL")
+        df["CAMPAIGN_TYPE"] = np.where(df["KAMPAGNE"].str.upper().str.contains(r"PLUS|\+"), "LIDL_PLUS", "NORMAL")
 
         df["LIDL_PLUS_PRICE"] = np.where(df["CAMPAIGN_TYPE"] == "LIDL_PLUS", df["PROMO_PRICE"], np.nan)
 
         df["IS_PROMO"] = True
 
-        df["COMMENT"] = df["media_placement_NAT"] + df["media_placement_INT"] + df["storePlacement"]
+        df["PAGE_ONE"] = df["FLYER_POSITION"].astype(str) == "1"
 
-        return df[self.columns_to_keep + list(self.binary_feature_conditions.keys())]
+        df["COMMENT_FULL"] = (
+            df["COMMENT_FULL"].fillna("")
+            + " "
+            + df["media_placement_NAT"].fillna("")
+            + " "
+            + df["media_placement_INT"].fillna("")
+            + " "
+            + df["storePlacement"].fillna("")
+            + " "
+            + df["KAMPAGNE"]
+        )
+
+        df = self._add_binary_features(df)
+
+        df["PRICE"] = df["PRICE"].astype(float).round(2)
+        df["PROMO_PRICE"] = df["PROMO_PRICE"].astype(float).round(2)
+        df["LIDL_PLUS_PRICE"] = df["LIDL_PLUS_PRICE"].astype(float).round(2)
+
+        df["PACKAGE_BY_PALLET"] = df["PACKAGE_BY_PALLET"].fillna(1).astype(int)
+
+        df = df.sort_values(["SRC_ORIG_ITEM_NR", "DATE"])
+
+        for column in ["ITEM_BY_PACKAGE", "PACKAGE_BY_PALLET"]:
+            df[column] = df.groupby(["SRC_ORIG_ITEM_NR"])[column].ffill()
+            df[column] = df.groupby(["SRC_ORIG_ITEM_NR"])[column].bfill()
+            df[column] = df[column].fillna(1).astype(float)
+
+        df = df.sort_values(by=["DATE", "SRC_ORIG_ITEM_NR", "CAMPAIGN_AMOUNT"]).drop_duplicates(
+            subset=["DATE", "SRC_ORIG_ITEM_NR"], keep="last"
+        )
+
+        return df[self.columns_to_keep + list(self.binary_feature_conditions.keys())].reset_index(drop=True)
 
     @cached_property
     def apt_promoai_pd(self) -> pd.DataFrame:
