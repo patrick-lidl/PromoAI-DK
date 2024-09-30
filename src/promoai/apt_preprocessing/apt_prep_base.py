@@ -4,7 +4,8 @@ from typing import Optional
 
 import numpy as np
 import pandas as pd
-from lia_utils_prep import (
+
+from promoai.apt_preprocessing.lia_utils_prep import (
     _convert_media_placement_list_to_string,
     _filter_by_time_horizon,
     _get_latest_promotion_entries_with_deleted_promotions_excluded,

@@ -1,8 +1,9 @@
 import pandas as pd
-import utils.columns as c
-from apt_preprocessing.apt_prep_base import AptPreProcessorBase
 from infrastructure_api import Pipeline
 from pandas.core.api import DataFrame
+
+import promoai.utils.columns as c
+from promoai.apt_preprocessing.apt_prep_base import AptPreProcessorBase
 
 
 class ProcessApt(Pipeline):
