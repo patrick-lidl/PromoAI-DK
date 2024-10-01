@@ -56,12 +56,7 @@ class PriceIndex(Pipeline):
 
     @staticmethod
     def _query_eurostat(
-        api_base_uri: str,
-        coicop: str,
-        dataset_code: str,
-        baseline_code: str,
-        country_code,
-        start_year,
+        api_base_uri: str, coicop: str, dataset_code: str, baseline_code: str, country_code, start_year
     ) -> pd.DataFrame:
         """Executes http post request to eurostat statistics API."""
         # Build URL using the "Statistics" API from Eurostat
@@ -119,10 +114,7 @@ class PriceIndex(Pipeline):
 
     @staticmethod
     def get_inflation(
-        country_code: str,
-        coicop: str,
-        start_year: int = 2015,
-        baseline_year: int = 1996,
+        country_code: str, coicop: str, start_year: int = 2015, baseline_year: int = 1996
     ) -> pd.DataFrame:
         """
         Queries the Consumer Price Index (CPI) from Eurostat Statistics API for a specified European country and time.

@@ -9,10 +9,7 @@ from promoai.utils.constants import ASSORTMENT, IN_OUT
 
 class PromoPredictions(Pipeline):
     def run_content(
-        self,
-        promo_model: PromoModel,
-        purchases_prices_promo: DataFrame,
-        apt_promo_extract: DataFrame,
+        self, promo_model: PromoModel, purchases_prices_promo: DataFrame, apt_promo_extract: DataFrame
     ) -> dict[str, DataFrame]:
         historical_promo_predictions = promo_model.predict(purchases_prices_promo, predict_quantiles=False)
 

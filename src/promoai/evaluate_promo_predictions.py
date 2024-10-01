@@ -1,7 +1,7 @@
+import utils.columns as c
 from infrastructure_api import Pipeline
 from pandas.core.api import DataFrame
 
-import promoai.utils.columns as c
 from promoai.utils.misc import create_year_week_from_date
 
 
@@ -63,13 +63,7 @@ class EvaluatePromoPredictions(Pipeline):
             values=c.PROGNOSIS,
         ).reset_index()
 
-        df = df.rename(
-            columns={
-                "APT": "APT_PROGNOSIS",
-                "PROMOAI": "PROMOAI_PROGNOSIS",
-                c.ACTUAL: c.PURCHASES_PROMO,
-            }
-        )
+        df = df.rename(columns={"APT": "APT_PROGNOSIS", "PROMOAI": "PROMOAI_PROGNOSIS", c.ACTUAL: c.PURCHASES_PROMO})
 
         df[c.WEEK_SINCE_TRAINING] = (df[c.DATE] - df[c.TRAIN_DATE]).dt.days / 7
 
@@ -79,9 +73,7 @@ class EvaluatePromoPredictions(Pipeline):
         df["APT_DELTA_PROGNOSIS"] = df["APT_PROGNOSIS"] - df[c.PURCHASES_PROMO]
 
         df = df.merge(
-            active_item_info[[c.SRC_ORIG_ITEM_NR, c.ITEM_SHORT_DESCRIPTION]],
-            on=c.SRC_ORIG_ITEM_NR,
-            how="left",
+            active_item_info[[c.SRC_ORIG_ITEM_NR, c.ITEM_SHORT_DESCRIPTION]], on=c.SRC_ORIG_ITEM_NR, how="left"
         )
 
         return {"evaluation_promo": df}

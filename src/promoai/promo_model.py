@@ -55,7 +55,6 @@ class PromoModel:
         exponential_decay: float,
         psychological_thresholds: list[float],
         value_to_round_to: float,
-        category_to_pool_with_other_category: dict,
         promo_potential_purchases_curve_by_category_days: DataFrame,
         non_promo_price_in_out: DataFrame,
         **kwargs,
@@ -68,7 +67,6 @@ class PromoModel:
         self.exponential_decay = exponential_decay
         self.psychological_thresholds = psychological_thresholds
         self.value_to_round_to = value_to_round_to
-        self.category_to_pool_with_other_category = category_to_pool_with_other_category
 
         self.products_in_scope: list[str] = []
 
@@ -96,10 +94,6 @@ class PromoModel:
     def train(self, input_df: DataFrame) -> Tuple[dict[str, dict[str, DataFrame]], dict[str, DataFrame]]:
         output_by_category: dict[str, dict[str, DataFrame]] = {}
         rhat_by_category: dict[str, DataFrame] = {}
-
-        # Pooling is necessary because price elasticities are only calculated for categories in assortment
-        input_df[c.CATEGORY_2] = input_df[c.CATEGORY_2].replace(self.category_to_pool_with_other_category)
-
         for category in [ASSORTMENT, IN_OUT]:
             df = input_df[input_df[c.CATEGORY_1] == category]
 
@@ -110,12 +104,6 @@ class PromoModel:
             df = encode_data(df, mapping_tables)
 
             if category == ASSORTMENT:
-                self.product_categories_assortment = (
-                    df[[get_encoded(c.CATEGORY_2), c.CATEGORY_2]]
-                    .drop_duplicates()
-                    .sort_values(get_encoded(c.CATEGORY_2))[c.CATEGORY_2]
-                    .unique()
-                )
                 stan_input = self.get_stan_input_assortment(df, mapping_tables)
             elif category == IN_OUT:
                 stan_input = self.get_stan_input_in_out(df, mapping_tables, output_by_category[ASSORTMENT])
@@ -180,15 +168,12 @@ class PromoModel:
         }
 
     def get_stan_input_in_out(
-        self,
-        df: DataFrame,
-        mapping_tables: dict[str, DataFrame],
-        output_by_parameter_assortment: dict[str, DataFrame],
+        self, df: DataFrame, mapping_tables: dict[str, DataFrame], output_by_parameter_assortment
     ) -> dict[str, Union[int, list, float, Series, DataFrame]]:
         # simplified products are in/out with just one observation, which means that it is impossible to estimate
         # an uplift, and are handled differently
 
-        def _get_value_assortment(parameter: str) -> Union[list, float]:
+        def _get_value(parameter: str) -> Union[list, float]:
             """
             Handles multivariate vs univariate case of parameter
             """
@@ -201,19 +186,6 @@ class PromoModel:
             else:
                 raise NotImplementedError
 
-        def _get_value_in_out_categories(parameter: str, df: DataFrame) -> list[float]:
-            """
-            Adjusts outputs from assortment to the In & Out product categories
-            """
-            assortment_categories_values = dict(
-                zip(self.product_categories_assortment, _get_value_assortment(parameter))  # type:ignore
-            )
-            in_out_categories_values = {
-                category: assortment_categories_values[category]
-                for category in df.sort_values(get_encoded(c.CATEGORY_2))[c.CATEGORY_2].unique()
-            }
-            return list(in_out_categories_values.values())
-
         return (
             self.get_stan_input_assortment(df, mapping_tables)
             | {
@@ -223,20 +195,16 @@ class PromoModel:
                 ).astype(float),
             }
             | {
-                parameter.upper(): _get_value_assortment(parameter)
+                parameter.upper(): _get_value(parameter)
                 for parameter in [
+                    "overall_promo_price_elasticity",
                     "promo_price_sigma",
                     "non_linearity",
                     "sigma",
+                    "generic_elasticity",
+                    "generic_intercept",
                     "thresholds_parameters",
                     "binary_features",
-                ]
-            }
-            | {
-                parameter.upper(): _get_value_in_out_categories(parameter, df)
-                for parameter in [
-                    "overall_promo_price_elasticity",
-                    "generic_elasticity",
                 ]
             }
         )
@@ -270,8 +238,7 @@ class PromoModel:
 
     def create_possible_prices(self, default_price, min_promo=0, max_promo=0.5, max_number_of_promo_steps=50):
         discounts = pd.DataFrame(
-            data=np.linspace(min_promo, max_promo, max_number_of_promo_steps),
-            columns=[c.PROMO_DEPTH],
+            data=np.linspace(min_promo, max_promo, max_number_of_promo_steps), columns=[c.PROMO_DEPTH]
         )
 
         data = full_union(default_price, discounts)
@@ -298,11 +265,7 @@ class PromoModel:
         self.thresholds_parameters = (
             output_by_parameter["thresholds_parameters"][[c.VALUE, c.DRAWS, c.PSCYHOLOGICAL_THRESHOLD]]
             .rename(columns={c.VALUE: c.PSCYHOLOGICAL_THRESHOLD_VALUE})
-            .pivot(
-                index=c.DRAWS,
-                columns=c.PSCYHOLOGICAL_THRESHOLD,
-                values=c.PSCYHOLOGICAL_THRESHOLD_VALUE,
-            )
+            .pivot(index=c.DRAWS, columns=c.PSCYHOLOGICAL_THRESHOLD, values=c.PSCYHOLOGICAL_THRESHOLD_VALUE)
             .reset_index()
         )
 
@@ -322,9 +285,7 @@ class PromoModel:
 
         uncertainty_by_item = self.product_promo_elasticity.groupby(c.SRC_ORIG_ITEM_NR)["VALUE"].std().reset_index()
         uncertainty_by_item["UNCERTAINITY"] = np.where(
-            uncertainty_by_item[c.VALUE] > 1.4,
-            "High",
-            np.where(uncertainty_by_item[c.VALUE] > 0.7, "Medium", "Low"),
+            uncertainty_by_item[c.VALUE] > 1.4, "High", np.where(uncertainty_by_item[c.VALUE] > 0.7, "Medium", "Low")
         )
         self.uncertainty_by_item = uncertainty_by_item.set_index(c.SRC_ORIG_ITEM_NR)["UNCERTAINITY"].to_dict()
 
@@ -357,18 +318,9 @@ class PromoModel:
         return elasticity.merge(intercept, on=[c.SRC_ORIG_ITEM_NR, c.DRAWS], how="inner", validate="1:1")
 
     def predict(
-        self,
-        df: DataFrame,
-        predict_quantiles: bool = False,
-        lower_interval: float = 0.1,
-        upper_interval: float = 0.9,
+        self, df: DataFrame, predict_quantiles: bool = False, lower_interval: float = 0.1, upper_interval: float = 0.9
     ) -> DataFrame:
-        out = df.merge(
-            self.baseline_demand,
-            on=[c.SRC_ORIG_ITEM_NR, c.DATE],
-            how="inner",
-            validate="m:1",
-        )
+        out = df.merge(self.baseline_demand, on=[c.SRC_ORIG_ITEM_NR, c.DATE], how="inner", validate="m:1")
 
         out = out.merge(
             self.non_promo_price_in_out[[c.SRC_ORIG_ITEM_NR, c.DATE, c.PRICE]].rename(
@@ -380,8 +332,6 @@ class PromoModel:
         )
 
         out[c.PRICE] = out["THEORETICAL_BASE_PRICE"].fillna(out[c.PRICE])
-
-        out[[c.CATEGORY_1, c.PROMO_PRICE, c.PRICE, "THEORETICAL_BASE_PRICE"]]
         out = out.drop(columns="THEORETICAL_BASE_PRICE")
 
         tables = [
@@ -424,17 +374,7 @@ class PromoModel:
         out = self.cap_prediction_by_campaign_amount(out)
         out = self.aggregate_to_quantiles(out, predict_quantiles, lower_interval, upper_interval)
 
-        out = out[
-            [
-                c.DATE,
-                c.SRC_ORIG_ITEM_NR,
-                c.PROMO_PRICE,
-                c.PURCHASES_PROMO,
-                c.BASELINE,
-                c.QUANTILE,
-                c.UPLIFT,
-            ]
-        ]
+        out = out[[c.DATE, c.SRC_ORIG_ITEM_NR, c.PROMO_PRICE, c.PURCHASES_PROMO, c.BASELINE, c.QUANTILE, c.UPLIFT]]
 
         if c.PURCHASES_PROMO in df.columns:
             out = out.rename(columns={c.PURCHASES_PROMO: c.PREDICTION})
@@ -442,11 +382,7 @@ class PromoModel:
         return df.merge(out, on=[c.DATE, c.SRC_ORIG_ITEM_NR, c.PROMO_PRICE], how="left")
 
     def aggregate_to_quantiles(
-        self,
-        out_data: DataFrame,
-        predict_quantiles: bool,
-        lower_interval: float,
-        upper_interval: float,
+        self, out_data: DataFrame, predict_quantiles: bool, lower_interval: float, upper_interval: float
     ) -> DataFrame:
         out_data = (
             out_data.groupby([c.DATE, c.SRC_ORIG_ITEM_NR, c.PROMO_PRICE])[[c.UPLIFT, c.PURCHASES_PROMO, c.BASELINE]]
@@ -458,8 +394,7 @@ class PromoModel:
     def cap_prediction_by_campaign_amount(self, df: DataFrame) -> DataFrame:
         if c.CAMPAIGN_AMOUNT in df.columns:
             df[c.PURCHASES_PROMO] = df[c.PURCHASES_PROMO].where(
-                df[c.CAMPAIGN_AMOUNT] == 0,
-                df[[c.PURCHASES_PROMO, c.CAMPAIGN_AMOUNT]].min(axis=1),
+                df[c.CAMPAIGN_AMOUNT] == 0, df[[c.PURCHASES_PROMO, c.CAMPAIGN_AMOUNT]].min(axis=1)
             )
         return df
 
@@ -475,10 +410,7 @@ class PromoModel:
         return df[[c.DATE, c.SRC_ORIG_ITEM_NR, c.DRAWS, c.BINARY_FEATURES]].drop_duplicates()
 
     def create_thresholds(self, df: DataFrame) -> DataFrame:
-        out = full_union(
-            self.thresholds_parameters,
-            df[[c.DATE, c.SRC_ORIG_ITEM_NR, c.PROMO_PRICE, c.PRICE]],
-        )
+        out = full_union(self.thresholds_parameters, df[[c.DATE, c.SRC_ORIG_ITEM_NR, c.PROMO_PRICE, c.PRICE]])
 
         out[c.PSCYHOLOGICAL_THRESHOLD_VALUE] = 0
 
@@ -486,35 +418,21 @@ class PromoModel:
             condition = (threshold <= out[c.PRICE]) & (threshold > out[c.PROMO_PRICE])
             out[c.PSCYHOLOGICAL_THRESHOLD_VALUE] += condition * out[threshold]
 
-        return out[
-            [
-                c.SRC_ORIG_ITEM_NR,
-                c.DATE,
-                c.PROMO_PRICE,
-                c.DRAWS,
-                c.PSCYHOLOGICAL_THRESHOLD_VALUE,
-            ]
-        ]
+        return out[[c.SRC_ORIG_ITEM_NR, c.DATE, c.PROMO_PRICE, c.DRAWS, c.PSCYHOLOGICAL_THRESHOLD_VALUE]]
 
     @staticmethod
     def fill_missing_value_with_generic(data: DataFrame, item_value: DataFrame, generic_value: DataFrame):
         items_without_value = (
             data[[c.CATEGORY_2, c.SRC_ORIG_ITEM_NR]]
             .drop_duplicates()
-            .merge(
-                item_value[[c.SRC_ORIG_ITEM_NR]].drop_duplicates().assign(EXCLUDE=1),
-                how="left",
-            )
+            .merge(item_value[[c.SRC_ORIG_ITEM_NR]].drop_duplicates().assign(EXCLUDE=1), how="left")
             .query("EXCLUDE !=1")
             .drop(columns="EXCLUDE")
         )
 
         out = pd.concat(
             # m:m since item on left and draws on right
-            [
-                item_value,
-                items_without_value.merge(generic_value, on=c.CATEGORY_2, how="inner", validate="m:m"),
-            ]
+            [item_value, items_without_value.merge(generic_value, on=c.CATEGORY_2, how="inner", validate="m:m")]
         )
 
         return out[[c.SRC_ORIG_ITEM_NR, c.DRAWS, c.VALUE]]

@@ -7,23 +7,18 @@ from typing import Any, Optional
 import numpy as np
 import pandas as pd
 import plotly.graph_objs as go
+import utils.columns as c
 from infrastructure_api import DataManager
 from infrastructure_api.config_manager import Config, load_configs
 from IPython.display import display as display_ipython
 from ipywidgets import HTML, GridBox, HBox, Layout, Output, VBox, Widget
 from pandas.core.api import DataFrame, Series
 from plotly.subplots import make_subplots
+from utils.constants import ASSORTMENT, IN_OUT, ISO_YEAR_WEEK
+from utils.misc import convert_year_week_to_date, get_closest_value, get_train_date, make_columns_in_order
+from utils.widget_manager import WidgetManager, make_interactive
 
-import promoai.utils.columns as c
-from promoai.dashboard.widget_manager import WidgetManager, make_interactive
 from promoai.promo_model import PromoModel
-from promoai.utils.constants import ASSORTMENT, IN_OUT, ISO_YEAR_WEEK
-from promoai.utils.misc import (
-    convert_year_week_to_date,
-    get_closest_value,
-    get_train_date,
-    make_columns_in_order,
-)
 
 BORDER = HTML('<div style="width: 20px; height: 10px; border: 1px solid black; opacity: 0;"></div>')
 
@@ -146,6 +141,7 @@ class WidgetsPromoAI(WidgetManager):
         self.set_data_manager()
 
         self.promo_model: PromoModel = self.data_manager.load("promo_model")
+
         self.non_promo_price_in_out: DataFrame = self.data_manager.load("non_promo_price_in_out")
         self.item_info: DataFrame = self.data_manager.load("active_item_info")
 
@@ -288,10 +284,7 @@ class WidgetsPromoAI(WidgetManager):
         self.select_current_price()
 
         if new_item | new_price | new_binary_factors:
-            self.update_value(
-                c.PURCHASES_PROMO,
-                int(self.current_data_with_price[c.PURCHASES_PROMO].iloc[0]),
-            )
+            self.update_value(c.PURCHASES_PROMO, int(self.current_data_with_price[c.PURCHASES_PROMO].iloc[0]))
         else:
             self.current_data_with_price[c.PURCHASES_PROMO] = self.get_value(c.PURCHASES_PROMO)
             self.current_data_with_price = self.calculate_financials(self.current_data_with_price)
@@ -391,8 +384,7 @@ class WidgetsPromoAI(WidgetManager):
                 file_name=file_name,
                 data={
                     "output": make_columns_in_order(
-                        self.output_df.rename(columns=self.RENAME_FOR_EXCEL),
-                        self.COLUMN_ORDER_OUTPUT,
+                        self.output_df.rename(columns=self.RENAME_FOR_EXCEL), self.COLUMN_ORDER_OUTPUT
                     ),
                     **self.kpi_tables,
                 },
@@ -454,9 +446,7 @@ class WidgetsPromoAI(WidgetManager):
         out = self.promo_model.predict(out, predict_quantiles=True)
 
         df = df.drop(columns=[c.PURCHASES_PROMO]).merge(
-            out[[c.SRC_ORIG_ITEM_NR, c.DATE, c.PURCHASES_PROMO]],
-            on=[c.SRC_ORIG_ITEM_NR, c.DATE],
-            how="left",
+            out[[c.SRC_ORIG_ITEM_NR, c.DATE, c.PURCHASES_PROMO]], on=[c.SRC_ORIG_ITEM_NR, c.DATE], how="left"
         )
 
         return df
@@ -580,6 +570,7 @@ class WidgetsPromoAI(WidgetManager):
         for col, kpi_to_plot in enumerate(kpis):
             df[kpi_to_plot] = df[kpi_to_plot].astype(int)
             data_to_plot = df.pivot(index=c.PROMO_PRICE, columns=c.QUANTILE, values=kpi_to_plot).reset_index()
+            data_to_plot = data_to_plot.sort_values("PROMO_PRICE")
 
             series_lower = data_to_plot[[self.config.upper_interval, self.config.lower_interval]].min(axis=1)
             series_upper = data_to_plot[[self.config.upper_interval, self.config.lower_interval]].max(axis=1)
@@ -750,13 +741,7 @@ class WidgetsPromoAI(WidgetManager):
         custom_data_price = (df[[c.PROMO_DEPTH]] * 100).astype(int).values
 
         fig.add_scatter(
-            x=df[c.DATE],
-            y=df[c.PRICE],
-            mode="lines",
-            marker_color="green",
-            **_get_template_name("Price"),
-            row=1,
-            col=2,
+            x=df[c.DATE], y=df[c.PRICE], mode="lines", marker_color="green", **_get_template_name("Price"), row=1, col=2
         )
         fig.add_scatter(
             x=df[c.DATE],
@@ -791,8 +776,7 @@ class WidgetsPromoAI(WidgetManager):
             return None
 
         df_to_show = make_columns_in_order(
-            self.output_df.rename(columns=self.RENAME_FOR_EXCEL),
-            self.COLUMN_ORDER_OUTPUT,
+            self.output_df.rename(columns=self.RENAME_FOR_EXCEL), self.COLUMN_ORDER_OUTPUT
         )
         df_to_show.columns = [column.title() for column in df_to_show.columns]  # type:ignore
 
@@ -1179,10 +1163,7 @@ class WidgetsPromoAI(WidgetManager):
         TEMP_PATH = "/tmp/temp.xlsx"
 
         with pd.ExcelWriter(
-            TEMP_PATH,
-            engine="xlsxwriter",
-            date_format="YYYY-MM-DD",
-            datetime_format="YYYY-MM-DD",
+            TEMP_PATH, engine="xlsxwriter", date_format="YYYY-MM-DD", datetime_format="YYYY-MM-DD"
         ) as writer:
             for sheet_name, df in data.items():
                 df.to_excel(writer, sheet_name=sheet_name, index=False)
