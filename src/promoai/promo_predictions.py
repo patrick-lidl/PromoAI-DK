@@ -2,9 +2,9 @@ import pandas as pd
 from infrastructure_api import Pipeline
 from pandas.core.api import DataFrame
 
-import promoai.utils.columns as c
+import promoai.columns as c
+from promoai.constants import ASSORTMENT, IN_OUT
 from promoai.promo_model import PromoModel
-from promoai.utils.constants import ASSORTMENT, IN_OUT
 
 
 class PromoPredictions(Pipeline):

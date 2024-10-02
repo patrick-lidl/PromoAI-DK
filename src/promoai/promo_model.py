@@ -5,7 +5,8 @@ import numpy as np
 import pandas as pd
 from pandas.core.api import DataFrame, Series
 
-import promoai.utils.columns as c
+import promoai.columns as c
+from promoai.constants import ASSORTMENT, IN_OUT
 from promoai.stan import (
     create_mapping,
     create_output_data_stan,
@@ -14,8 +15,7 @@ from promoai.stan import (
     get_encoded,
     sample_stan_model,
 )
-from promoai.utils.constants import ASSORTMENT, IN_OUT
-from promoai.utils.misc import full_union, get_salary_week
+from promoai.utils import full_union, get_salary_week
 
 
 class PromoModel:

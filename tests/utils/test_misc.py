@@ -1,6 +1,6 @@
 import pandas as pd
 
-from promoai.utils.misc import (
+from promoai.utils import (
     full_union,
     get_closest_value,
     get_salary_week,

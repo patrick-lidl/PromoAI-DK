@@ -6,8 +6,8 @@ from typing import Any
 import pandas as pd
 from pandas.core.api import DataFrame, Series, Timestamp
 
-import promoai.utils.columns as c
-from promoai.utils.constants import (
+import promoai.columns as c
+from promoai.constants import (
     DAYS_OF_WEEK,
     ISO_WEEK,
     ISO_YEAR,

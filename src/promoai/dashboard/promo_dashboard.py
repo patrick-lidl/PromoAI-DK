@@ -7,18 +7,18 @@ from typing import Any, Optional
 import numpy as np
 import pandas as pd
 import plotly.graph_objs as go
-import utils.columns as c
 from infrastructure_api import DataManager
 from infrastructure_api.config_manager import Config, load_configs
 from IPython.display import display as display_ipython
 from ipywidgets import HTML, GridBox, HBox, Layout, Output, VBox, Widget
 from pandas.core.api import DataFrame, Series
 from plotly.subplots import make_subplots
-from utils.constants import ASSORTMENT, IN_OUT, ISO_YEAR_WEEK
-from utils.misc import convert_year_week_to_date, get_closest_value, get_train_date, make_columns_in_order
-from utils.widget_manager import WidgetManager, make_interactive
 
+import promoai.columns as c
+from promoai.constants import ASSORTMENT, IN_OUT, ISO_YEAR_WEEK
+from promoai.dashboard.widget_manager import WidgetManager, make_interactive
 from promoai.promo_model import PromoModel
+from promoai.utils import convert_year_week_to_date, get_closest_value, get_train_date, make_columns_in_order
 
 BORDER = HTML('<div style="width: 20px; height: 10px; border: 1px solid black; opacity: 0;"></div>')
 

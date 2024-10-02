@@ -2,8 +2,8 @@ import pandas as pd
 from infrastructure_api import Pipeline
 from pandas.core.api import DataFrame
 
-import promoai.utils.columns as c
-from promoai.utils.misc import change_day_to_monday, create_shell, create_year_week_from_date, full_union
+import promoai.columns as c
+from promoai.utils import change_day_to_monday, create_shell, create_year_week_from_date, full_union
 
 
 class PromoPotential(Pipeline):

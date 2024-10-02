@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 from infrastructure_api import DataManager
 from infrastructure_api.config_manager import load_configs
 
-import promoai.utils.columns as c
+import promoai.columns as c
 
 
 def plot_backtest(backtest_full_prediction, item, config):

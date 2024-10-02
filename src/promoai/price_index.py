@@ -6,7 +6,7 @@ import requests  # type: ignore
 from infrastructure_api import Pipeline
 from pandas.core.api import DataFrame
 
-import promoai.utils.columns as c
+import promoai.columns as c
 
 
 class PriceIndex(Pipeline):

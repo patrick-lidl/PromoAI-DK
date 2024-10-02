@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 from infrastructure_api.config_manager import load_configs
 
-import promoai.utils.columns as c
+import promoai.columns as c
 from promoai.dashboard.promo_dashboard import AMOUNT_COLUMNS, WidgetsPromoAI
 from promoai.promo_model import PromoModel
 

@@ -3,8 +3,8 @@ import pandas as pd
 from infrastructure_api import Pipeline
 from pandas.core.api import DataFrame
 
-import promoai.utils.columns as c
-from promoai.utils.constants import (
+import promoai.columns as c
+from promoai.constants import (
     ADJUSTED_END_DATE_RANGE,
     ASSORTMENT,
     FLOWERS,

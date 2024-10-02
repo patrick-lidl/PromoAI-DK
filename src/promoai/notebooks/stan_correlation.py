@@ -6,7 +6,7 @@ from infrastructure_api import DataManager
 from infrastructure_api.config_manager import load_configs
 from promo_model import PromoModel
 
-import promoai.utils.columns as c
+import promoai.columns as c
 
 
 def plot_diagnostics(data_manager):
