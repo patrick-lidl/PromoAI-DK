@@ -8,7 +8,7 @@ from promoai.utils import create_year_week_from_date
 class EvaluatePromoPredictions(Pipeline):
     tables_to_save_on_snowflake = ["evaluation_promo"]
 
-    def run_content(self, purchases_prices_promo: DataFrame, active_item_info: DataFrame) -> dict[str, DataFrame]:
+    def run_content(self, active_item_info: DataFrame, promo_potential_purchases: DataFrame) -> dict[str, DataFrame]:
         predictions = (
             self.data_manager.read_all_past_files("future_apt_predictions")
             .query(f"{c.DATE} > {c.TRAIN_DATE}")
@@ -41,12 +41,12 @@ class EvaluatePromoPredictions(Pipeline):
             )
         )
 
-        actual = purchases_prices_promo[[c.DATE, c.SRC_ORIG_ITEM_NR, c.PURCHASES_PROMO]].rename(
-            columns={c.PURCHASES_PROMO: c.ACTUAL}
+        actual = promo_potential_purchases.melt(
+            id_vars=[c.SRC_ORIG_ITEM_NR, c.DATE], value_name=c.ACTUAL, var_name="COMPARISON_VARIABLE"
         )
 
-        # m:1 since we have train date in the left
-        df = predictions.merge(actual, on=[c.DATE, c.SRC_ORIG_ITEM_NR], how="inner", validate="m:1")
+        # m:m since we have train date in the left and comparison variable in the right
+        df = predictions.merge(actual, on=[c.DATE, c.SRC_ORIG_ITEM_NR], how="inner", validate="m:m")
 
         df = df.pivot(
             index=[
@@ -58,6 +58,7 @@ class EvaluatePromoPredictions(Pipeline):
                 c.CAMPAIGN_AMOUNT,
                 c.ACTUAL,
                 c.UNCERTAINTY,
+                "COMPARISON_VARIABLE",
             ],
             columns=[c.SOURCE],
             values=c.PROGNOSIS,
