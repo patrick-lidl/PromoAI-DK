@@ -1,0 +1,132 @@
+parameters:
+  - name: deploymentStage
+    displayName: Deployment Stage
+    type: string
+    default: DEV
+    values:
+      - DEV
+      - QAS
+      - PRD
+
+trigger: none
+
+variables:
+  - name: projectId
+    value: cop
+  - name: projectCountry
+    value: xx
+  - name: deploymentStage
+    value: ${{ parameters.deploymentStage }}
+  - name: runtimeConf
+    value: ${{ parameters.deploymentStage }}
+  - name: pythonVersion
+    value: 3.10
+  - ${{ if eq(parameters.deploymentStage, 'DEV') }}:
+      - name: deploymentStageShort
+        value: e
+      - name: databricksWorkspaceUrl
+        value: "https://adb-6447010272399660.0.azuredatabricks.net"
+  - ${{ if eq(parameters.deploymentStage, 'QAS') }}:
+      - name: deploymentStageShort
+        value: q
+      - name: databricksWorkspaceUrl
+        value: "TBD"
+  - ${{ if eq(parameters.deploymentStage, 'PRD') }}:
+      - name: deploymentStageShort
+        value: p
+      - name: databricksWorkspaceUrl
+        value: "https://adb-8373085389990046.6.azuredatabricks.net"
+
+resources:
+  containers:
+    - container: uapc-base
+      image: schwarzit-xx-sit-uapc-plf-public-docker-local.jfrog.io/uapc-project:v0.8.0
+      endpoint: uapc-sc-dcr_plf-public
+
+stages:
+  - template: init.yaml
+  - stage: "deploy_databricks_resources"
+    displayName: "Deploy to databricks"
+    pool:
+      name: UAPC-Container-ScaleSet-$(deploymentStage)
+    dependsOn: init
+    variables:
+      deploymentLabel: $[ stageDependencies.init.labels_and_credentials.outputs['labels.deploymentLabel'] ]
+      artifactoryUser: $[ stageDependencies.init.labels_and_credentials.outputs['credentials.artifactoryUser'] ]
+      artifactoryApiKey: $[ stageDependencies.init.labels_and_credentials.outputs['credentials.artifactoryApiKey'] ]
+      servicePrincipalClientId: $[ stageDependencies.init.labels_and_credentials.outputs['credentials.servicePrincipalClientId'] ]
+      servicePrincipalSecret: $[ stageDependencies.init.labels_and_credentials.outputs['credentials.servicePrincipalSecret'] ]
+    jobs:
+      - job: databricks_deployment
+        displayName: "Deploy Databricks"
+        workspace:
+          clean: all
+        container: uapc-base
+        steps:
+          - checkout: self
+            fetchDepth: 0
+          - bash: |
+              # Replacement for 'UsePythonVersion'. Creates a venv and adds it's path to the $PATH for future tasks
+              python$(pythonVersion) -m venv prj-venv &&
+              echo "##vso[task.prependpath]$(pwd)/prj-venv/bin"
+            displayName: "Create python venv and prepend path"
+          - bash: |
+              set -ux
+              python -m pip install promoai==0.1.6
+              python -m pip install --upgrade infrastructure-api
+            env:
+              PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
+              PIP_EXTRA_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple
+            displayName: "Install promoai/infrastructure-api"
+          - bash: |
+              set -euo pipefail
+
+              DATABRICKS_RESOURCE_ID=2ff814a6-3304-4ab8-85cb-cd0e6f879c1d
+              SCHWARZ_IT_TENANT_ID=d04f4717-5a6e-4b98-b3f9-6918e0385f4c
+
+              AAD_RESPONSE=$(curl --fail -X GET -H 'Content-Type: application/x-www-form-urlencoded' \
+              -d "grant_type=client_credentials&client_id=$(servicePrincipalClientId)&client_secret=$(servicePrincipalSecret)&resource=$DATABRICKS_RESOURCE_ID" \
+              https://login.microsoftonline.com/$SCHWARZ_IT_TENANT_ID/oauth2/token)
+
+              AAD_TOKEN=$(echo $AAD_RESPONSE | jq -r .access_token)
+              echo "##vso[task.setvariable variable=databricksAadToken;isOutput=true;issecret=true]${AAD_TOKEN}"
+            name: retrieve_aad_token_databricks
+            displayName: "Retrieve Azure Active Directory token for Databricks"
+          - bash: |
+              set -euxo pipefail
+
+              envsubst '${DEPLOYMENT_LABEL}' \
+              < clusters.yml.template \
+              > clusters.yml
+
+              envsubst '${DEPLOYMENT_LABEL}' \
+              < jobs.yml.template \
+              > jobs.yml
+            workingDirectory: config
+            env:
+              DEPLOYMENT_LABEL: $(deploymentLabel)
+            displayName: "Create job, cluster configs from templates"
+          - bash: |
+              # Recreate shared workspace folder
+              databricks workspace delete --recursive /Shared/promoai/$(deploymentLabel) || true
+              databricks workspace mkdirs /Shared/promoai/$(deploymentLabel)
+
+              databricks workspace import --overwrite --file promoai_nat/run_pipeline.py /Shared/promoai/$(deploymentLabel)/run_pipeline.py --format=AUTO
+              databricks workspace import-dir --overwrite config /Shared/promoai/$(deploymentLabel)/config
+            displayName: "Deploying run_pipline and configs to Databricks"
+            env:
+              DATABRICKS_TOKEN: $(retrieve_aad_token_databricks.databricksAadToken)
+              DATABRICKS_HOST: $(databricksWorkspaceUrl)
+              ARTIFACTORY_USER: $(artifactoryUser)
+              ARTIFACTORY_API_KEY: $(artifactoryApiKey)
+          - bash: |
+              set -euxo pipefail
+              # recreate jobs
+              python azure_pipelines/refresh_jobs.py
+              python azure_pipelines/clean_up.py
+            displayName: "Recreating jobs on databricks"
+            env:
+              DATABRICKS_TOKEN: $(retrieve_aad_token_databricks.databricksAadToken)
+              DATABRICKS_HOST: $(databricksWorkspaceUrl)
+              ARTIFACTORY_USER: $(artifactoryUser)
+              ARTIFACTORY_API_KEY: $(artifactoryApiKey)

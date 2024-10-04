@@ -1,0 +1,126 @@
+parameters:
+  - name: deploymentStage
+    displayName: Deployment Stage
+    type: string
+    default: PRD
+    values:
+      - DEV
+      - QAS
+      - PRD
+  - name: docker_tag
+    displayName: Docker tag
+    type: string
+
+trigger: none
+
+pool: UAPC-Container-ScaleSet-$(deploymentStage)
+resources:
+  containers:
+    - container: uapc-base
+      image: "schwarzit-xx-sit-uapc-plf-public-docker-local.jfrog.io/uapc-project:v0.6.0"
+      endpoint: uapc-sc-dcr_plf-public
+
+variables:
+  - name: projectId
+    value: cop
+  - name: projectCountry
+    value: xx
+  - name: projectImage
+    value: dbr_with_stan
+  - name: deploymentStage
+    value: ${{ parameters.deploymentStage }}
+  - name: deploymentLabel
+    value: ${{ parameters.docker_tag }}
+  - name: runtimeConf
+    value: ${{ variables.deploymentStage }}
+  - ${{ if eq(variables.deploymentStage, 'DEV') }}:
+      - name: deploymentStage
+        value: DEV
+      - name: deploymentStageShort
+        value: e
+  - ${{ if eq(variables.deploymentStage, 'QAS') }}:
+      - name: deploymentStage
+        value: QAS
+      - name: deploymentStageShort
+        value: q
+  - ${{ if eq(variables.deploymentStage, 'PRD') }}:
+      - name: deploymentStage
+        value: PRD
+      - name: deploymentStageShort
+        value: p
+
+stages:
+  - template: init.yaml
+
+  - stage: docker_build
+    displayName: "Docker Build"
+    dependsOn: init
+    jobs:
+      - job: build
+        displayName: "Build Docker Image"
+        variables:
+          deploymentLabel: $[ stageDependencies.init.labels_and_credentials.outputs['labels.deploymentLabel'] ]
+          artifactLabel: $[ stageDependencies.init.labels_and_credentials.outputs['labels.artifactLabel'] ]
+          servicePrincipalClientId: $[ stageDependencies.init.labels_and_credentials.outputs['credentials.servicePrincipalClientId'] ]
+          servicePrincipalSecret: $[ stageDependencies.init.labels_and_credentials.outputs['credentials.servicePrincipalSecret'] ]
+          artifactoryUser: $[ stageDependencies.init.labels_and_credentials.outputs['credentials.artifactoryUser'] ]
+          artifactoryApiKey: $[ stageDependencies.init.labels_and_credentials.outputs['credentials.artifactoryApiKey'] ]
+        pool:
+          vmImage: "ubuntu-latest"
+        steps:
+          - bash: |
+              set -ex
+              python -m pip install poetry
+              poetry export -f requirements.txt --without-hashes --with ipython | tail -n +4 > requirements.txt
+            env:
+              PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
+            displayName: "Installing poetry and exporting requirements.txt"
+          - bash: |
+              set -ex
+              echo $(artifactoryApiKey) | docker login --username $(artifactoryUser) --password-stdin schwarzit-docker.jfrog.io
+
+              docker build --squash --build-arg ARTIFACTORY_USER=$(artifactoryUser) --build-arg ARTIFACTORY_API_KEY=$(artifactoryApiKey) --progress=plain --tag uapc-$(projectId)-$(projectImage) .
+              docker inspect uapc-$(projectId)-$(projectImage) --format  "{{ .Size }}"
+            workingDirectory: .
+            displayName: "Build Docker Image"
+          - bash: |
+              docker save uapc-$(projectId)-$(projectImage)| gzip > uapc-$(projectId)-$(projectImage).tar.gz
+            displayName: "Export Docker Image"
+          - publish: uapc-$(projectId)-$(projectImage).tar.gz
+            artifact: docker-image
+
+  - stage: docker_publish_stage
+    displayName: "docker Publish"
+    dependsOn:
+      - init
+      - docker_build
+    condition: succeeded('docker_build')
+    jobs:
+      - job: publish
+        displayName: "Publish Docker Image"
+        workspace:
+          clean: all
+        variables:
+          ARTIFACTORY_NAME: schwarzit-$(projectCountry)-sit-uapc-$(projectId)-docker-local.jfrog.io
+          artifactoryUser: $[ stageDependencies.init.labels_and_credentials.outputs['credentials.artifactoryUser'] ]
+          artifactoryApiKey: $[ stageDependencies.init.labels_and_credentials.outputs['credentials.artifactoryApiKey'] ]
+        pool:
+          vmImage: "ubuntu-latest"
+        steps:
+          - download: current
+            artifact: docker-image
+            displayName: "Get Docker Image"
+          - bash: |
+              docker load --input $(Pipeline.Workspace)/docker-image/uapc-$(projectId)-$(projectImage).tar.gz
+            displayName: "Load Docker Image"
+          - bash: |
+              set -ex
+              echo ${ARTIFACTORY_API_KEY} | docker login --username ${ARTIFACTORY_USER} --password-stdin $(ARTIFACTORY_NAME)
+
+              docker tag uapc-$(projectId)-$(projectImage) $(ARTIFACTORY_NAME)/uapc-$(projectId)-$(projectImage):$(deploymentLabel)
+              docker push $(ARTIFACTORY_NAME)/uapc-$(projectId)-$(projectImage):$(deploymentLabel)
+            displayName: "Login to Artifactory, Tag and Push"
+            env:
+              ARTIFACTORY_USER: $(artifactoryUser)
+              ARTIFACTORY_API_KEY: $(artifactoryApiKey)
+              ARTIFACT_VERSION: $(deploymentLabel)
