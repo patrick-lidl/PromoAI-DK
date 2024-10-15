@@ -26,3 +26,5 @@ PromoEvaluationBase:
   path: promo_evaluation
 Promo:
   path: promoai
+EvaluateBaseline:
+  path: promoai_sweden

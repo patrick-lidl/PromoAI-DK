@@ -1,6 +1,6 @@
 import pandas as pd
 from infrastructure_api import Pipeline
-from neural_wrapper.neural_wrapper import run_neural_prophet_monthly, run_neural_prophet_weekly
+from neural_wrapper.neural_wrapper import run_neural_prophet_weekly
 from pandas.core.api import DataFrame
 
 import promoai.columns as c
@@ -14,6 +14,8 @@ class BaselineDemandModel(Pipeline):
 
     DEFAULT_UPLIFT = 5
 
+    tables_to_save_on_snowflake = ["baseline_demand"]
+
     def run_content(self, preprocessed_data: DataFrame) -> dict[str, DataFrame]:
         """All content can be fit neatly the DS logic so it is directly called and returned"""
 
@@ -25,15 +27,14 @@ class BaselineDemandModel(Pipeline):
 
         baseline_demand = self.add_in_out_to_baseline(preprocessed_data, baseline_demand_assortment, volume_index)
 
-        return {"volume_index": volume_index, "baseline_demand": baseline_demand}
+        return {"baseline_demand": baseline_demand}
 
     def create_baseline_demand_assortment(self, preprocessed_data):
         data_in_scope = self.create_data_in_scope(preprocessed_data)
         df = self.add_missing_dates(data_in_scope)
-        df = self.add_year_month(df)
         df = self.create_baseline(df)
 
-        data_to_model = df.groupby([c.SRC_ORIG_ITEM_NR, c.YEAR_MONTH])[c.BASELINE].median().reset_index()
+        data_to_model = df.groupby([c.SRC_ORIG_ITEM_NR, c.DATE])[c.BASELINE].median().reset_index()
 
         # NOTE: missing data in the end usually exists when the product is no longer on assortment
         # probably these should not have a baseline at all since they are no longer in scope
@@ -43,41 +44,16 @@ class BaselineDemandModel(Pipeline):
 
         data_to_model = data_to_model[data_to_model.groupby(c.SRC_ORIG_ITEM_NR)[c.BASELINE].transform("nunique") >= 18]
 
-        out, _ = run_neural_prophet_monthly(
+        out, _ = run_neural_prophet_weekly(
             df=data_to_model,
-            steps_to_predict=12,
+            steps_to_predict=60,
             neural_prophet_kwargs=self.config.neural_prophet_kwargs_assortment,
             value_column=c.BASELINE,
             id_column=c.SRC_ORIG_ITEM_NR,
-            date_column=c.YEAR_MONTH,
+            date_column=c.DATE,
         )
 
-        output = self.postprocess_data(df, out)
-        return output
-
-    def postprocess_data(self, df: DataFrame, out: DataFrame) -> DataFrame:
-        future_dates = pd.DataFrame(
-            columns=[c.DATE],
-            data=pd.date_range(df[c.DATE].max(), out[c.YEAR_MONTH].max(), freq="W-MON", inclusive="right"),
-        )
-        future_dates[c.YEAR_MONTH] = pd.to_datetime(future_dates[c.DATE].dt.strftime("%Y-%m-01"))
-
-        predicted_future = out.merge(future_dates).rename(columns={c.VALUE: c.BASELINE})[
-            [c.SRC_ORIG_ITEM_NR, c.DATE, c.BASELINE]
-        ]
-
-        output = pd.concat([df, predicted_future])
-
-        shell = full_union(future_dates[[c.DATE]], df[[c.SRC_ORIG_ITEM_NR]].drop_duplicates())
-        output = output.merge(shell, validate="1:1", how="outer")
-        output[c.BASELINE] = (
-            output[c.BASELINE]
-            .fillna(output.groupby(c.SRC_ORIG_ITEM_NR)[c.BASELINE].ffill())
-            .fillna(output.groupby(c.SRC_ORIG_ITEM_NR)[c.BASELINE].transform("mean"))
-        )
-        output = output[[c.SRC_ORIG_ITEM_NR, c.DATE, c.BASELINE]]
-
-        return output
+        return out
 
     def create_baseline(self, df: DataFrame) -> DataFrame:
         df = df.sort_values([c.SRC_ORIG_ITEM_NR, c.DATE])
@@ -106,11 +82,6 @@ class BaselineDemandModel(Pipeline):
         dates_by_item = dates_by_item.merge(dates, on=["min", "max"])
         dates_by_item = dates_by_item.drop(columns=["min", "max"])
         df = dates_by_item.merge(df, how="left", validate="1:1", on=[c.SRC_ORIG_ITEM_NR, c.DATE])
-        return df
-
-    @staticmethod
-    def add_year_month(df):
-        df[c.YEAR_MONTH] = pd.to_datetime(df[c.DATE].dt.strftime("%Y-%m-01"))
         return df
 
     def create_data_in_scope(self, preprocessed_data: DataFrame) -> DataFrame:
