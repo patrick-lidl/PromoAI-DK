@@ -10,6 +10,7 @@ class EvaluateBaseline(Pipeline):
 
     def run_content(self, preprocessed_data: DataFrame):
         baseline_demand = self.data_manager.read_all_past_files("baseline_demand")
+        baseline_demand[c.DATE] = pd.to_datetime(baseline_demand[c.DATE])
 
         df = (
             preprocessed_data.query('~IS_PROMO & CATEGORY_1 in ["ASSORTMENT", "SEASON", "FRUIT_VEG"]')[
