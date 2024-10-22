@@ -9,17 +9,16 @@ if __name__ == "__main__":
 
     try:
         print(os.listdir())
-        cluster_configs = load_configs("clusters")["train"]
+        cluster_configs = load_configs("clusters")
         pipeline_configs = load_configs("pipelines", extras=False)
         jobs = load_configs("jobs", extras=False)
     except:
         print("failure")
         print(os.listdir(".."))
         os.environ["BASE_PATH"] = ".."
-        cluster_configs = load_configs("clusters")["train"]
+        cluster_configs = load_configs("clusters")
         pipeline_configs = load_configs("pipelines", extras=False)
         jobs = load_configs("jobs", extras=False)
-
 
     api_manager.create_jobs_with_cluster(
         stage=stage, jobs=jobs, cluster_configs=cluster_configs, pipeline_configs=pipeline_configs
