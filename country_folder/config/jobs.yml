@@ -1,12 +1,6 @@
 promoai:
   run_path: /Workspace/Shared/promoai/${DEPLOYMENT_LABEL}/run_pipeline.py
   force_recache: "false"
-  pipelines:
-    - Promo
-    - PromoPredictions
-preprocessing:
-  run_path: /Workspace/Shared/promoai/${DEPLOYMENT_LABEL}/run_pipeline.py
-  force_recache: "false"
   schedule:
     quartz_cron_expression:
       0 30 6 ? * Mon
@@ -15,16 +9,11 @@ preprocessing:
       # and in all cases it was fully loaded by 06:00
     timezone_id: Europe/Amsterdam
   pipelines:
+    - Promo
+    - PromoPredictions
     - ProcessApt
     - ItemInfo
     - Preprocessing
     - PromoPotential
     - PriceIndex
     - BaselineDemandModel
-  trigger_jobs:
-    - promoai
-apt_pre_test:
-  run_path: /Workspace/Shared/promoai/${DEPLOYMENT_LABEL}/run_pipeline.py
-  force_recache: "false"
-  pipelines:
-    - ProcessApt

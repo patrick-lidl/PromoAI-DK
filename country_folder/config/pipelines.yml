@@ -1,0 +1,20 @@
+ProcessApt:
+  path: process_apt
+Preprocessing:
+  path: promoai
+ItemInfo:
+  path: promoai
+PromoPotential:
+  path: promoai
+EvaluatePromoPredictions:
+  path: promoai
+PromoPredictions:
+  path: promoai
+PriceIndex:
+  path: promoai
+BaselineDemandModel:
+  path: promoai
+Promo:
+  path: promoai
+EvaluateBaseline:
+  path: promoai_sweden

@@ -1,0 +1,56 @@
+[tool.poetry]
+name = "promoai_country"
+version = "0.0.1"
+description = ""
+authors = ["New Name <new.name@lidl.se>"]
+license = "Proprietary"
+
+[tool.poetry.dependencies]
+python = ">=3.10,<3.12"
+promaoi = "^0.1.10"
+
+[[tool.poetry.source]]
+name = "jfrog-cop"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple"
+priority = "supplemental"
+
+[[tool.poetry.source]]
+name = "jfrog"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+priority = "primary"
+
+
+[build-system]
+requires = ["poetry-core>=1.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[[tool.mypy.overrides]]
+module = ["yaml", "sklearn", "holidays"]
+ignore_missing_imports = true
+
+[tool.ruff]
+# Same as Black.
+line-length = 120
+
+# Assume Python 3.10.
+target-version = "py310"
+
+src = ["src"]
+
+[tool.ruff.lint]
+# Allow unused variables when underscore-prefixed.
+dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
+
+# Enable pycodestyle (`E`) and Pyflakes (`F`) codes by default.
+select = ["E", "F", "I"]
+ignore = []
+
+# Allow autofix for all enabled rules (when `--fix`) is provided.
+fixable = ["ALL"]
+unfixable = []
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10

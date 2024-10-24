@@ -1,55 +1,11 @@
 database:
-  database: UAPC
-  schema: UAPC_PROFO_INT
-  warehouse: WH_UAPC_PROFO_INT_S
-  role: R_UAPC_PROFO_INT_DBX
+  database: UAPC # NEW COUNTRY: UPDATE
+  schema: UAPC_CDSPSE_SE # NEW COUNTRY: UPDATE
+  warehouse: WH_UAPC_CDSPSE_SE # NEW COUNTRY: UPDATE
+  role: R_UAPC_CDSPSE_SE_DBX # NEW COUNTRY: UPDATE
   account: sit_ino.west-europe.privatelink
   url: sit_ino.west-europe.privatelink.snowflakecomputing.com
-  local_user: U_UAPC_PROFO_INT_DBX
+  local_user: U_UAPC_CDSPSE_SE_DBX # NEW COUNTRY: UPDATE
   scope: uapc-prj-kv-secret-scope
 columns_to_convert_to_date_format:
   - DATE
-snowflake_kwargs:
-  common:
-    currency: "CZK"
-    country_code_2_char: "CS" # this is not iso country code. Refer to UAPC.DATA_SHARED_LDL.P_LEW_BIL_T_DIM_MAIN_ITEM
-    first_date_in_scope: "2018-01-01"
-  internal_fraud_receiptheader:
-    small_receipt_limit: 10
-  internal_fraud_receiptline:
-    discount_50_percent_discount_base_price_limit: 99
-    return_value_limit: 50
-  lidl_plus_data:
-    first_lidl_plus_date_in_scope: "2023-01-02" # lacking data before this
-  till_hours_by_day_store:
-    till_hours_first_date: "2022-01-02"
-  scan_time:
-    scan_time_first_date: "2023-11-02"
-  pep_hours:
-    pep_hours_first_date: "2022-01-02"
-  sales_by_store_month:
-    first_date_in_scope_sales_by_store_month: "2022-03-01"
-flatfile_kwargs:
-  apt_extract:
-    sheet_name: APT Data
-  post_mortem_campaigns:
-    sheet_name: Samlade prognoser
-  absence_historical_source:
-    skiprows: 25
-  revenue_goal_source:
-    skiprows: 1
-  mis_ugs_fluktuation_total_cc_source:
-    sep: ";"
-    decimal: ","
-    infer_datetime_format: true
-  yearly_personal_plan:
-    sheet_name: "yearly_store_plan"
-  scenario_generator_tool:
-    sheet_name: "custom_input"
-    dtype:
-      POLICY: str
-  opening_hours_by_store:
-    infer_datetime_format: true
-  uncorrected_time_data:
-    dtype:
-      LEAVING_DATE: str
