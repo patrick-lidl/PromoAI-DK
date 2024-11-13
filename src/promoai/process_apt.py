@@ -27,12 +27,4 @@ class ProcessApt(Pipeline):
 
         apt_preprocess[c.VAT] = apt_preprocess[c.VAT].fillna(self.config.default_vat)
 
-        apt_preprocess = apt_preprocess.merge(
-            active_item_info[[c.SRC_ORIG_ITEM_NR, c.CATEGORY_1, c.CATEGORY_2, c.ITEM_GROUP, c.PRICE, c.VAT]],
-            how="left",
-            on=c.SRC_ORIG_ITEM_NR,
-        )
-
-        apt_preprocess[c.VAT] = apt_preprocess[c.VAT].fillna(self.config.default_vat)
-
         return {"apt_promo_extract": apt_preprocess}

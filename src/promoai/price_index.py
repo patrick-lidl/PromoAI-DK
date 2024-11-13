@@ -15,7 +15,7 @@ class PriceIndex(Pipeline):
     WEEKS_IN_YEAR = 52
 
     def run_content(self) -> dict[str, DataFrame]:
-        inflation = self.get_inflation(country_code=self.config["country_code_iso"], coicop=self.config.coicop)
+        inflation = self.get_inflation(country_code=self.config["country_code_iso"], coicop=self.config.coicop, baseline_year=self.config["inflation_baseline_year"])
 
         start_date = pd.to_datetime(self.data_manager.snowflake_kwargs["common"]["first_date_in_scope"])
         end_date = self.train_date + pd.Timedelta(weeks=self.config.timesteps_to_predict)
