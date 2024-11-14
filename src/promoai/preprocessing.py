@@ -142,7 +142,6 @@ class Preprocessing(Pipeline):
             c.DATE,
             c.PROMO_PRICE,
             c.SRC_ORIG_ITEM_NR,
-            c.UNIT_PROGNOSIS,
             c.IS_PROMO,
             c.CAMPAIGN_TYPE,
             c.CAMPAIGN_AMOUNT,
@@ -162,7 +161,7 @@ class Preprocessing(Pipeline):
         df[c.CAMPAIGN_TYPE] = df[c.CAMPAIGN_TYPE].fillna("NO_CAMPAIGN")
 
         # set nan for non promos
-        for column in [c.UNIT_PROGNOSIS, c.PROMO_PRICE, c.CAMPAIGN_AMOUNT]:
+        for column in [c.PROMO_PRICE, c.CAMPAIGN_AMOUNT]:
             df[column] = df[column].where(df[c.IS_PROMO], None)
 
         return df
