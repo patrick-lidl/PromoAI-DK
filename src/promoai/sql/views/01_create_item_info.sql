@@ -43,20 +43,19 @@ from UAPC.DATA_SHARED_LDL.P_LEW_MART_MSI_AC_V_ITM_ITEM vat_data
 
 
 create or replace view {{"LOCAL_NAME"|expand_table_name}} as (
-        select ITEM_NAME_LOCAL,
-            SRC_ORIG_ITEM_NR
-        from (
-                select MAIN_ITEM_NAME_{{country_code_2_char}} as ITEM_NAME_LOCAL,
-                    MAIN_ITEM_NR as SRC_ORIG_ITEM_NR,
-                    ROW_NUMBER() OVER(
-                        PARTITION BY MAIN_ITEM_NR
-                        ORDER BY MAIN_ITEM_NAME_SV
-                    ) as ROW_NR
-                from UAPC.DATA_SHARED_LDL.P_LEW_BIL_T_DIM_MAIN_ITEM
-            )
-        where ROW_NR = 1
+    select ITEM_NAME_LOCAL,
+        SRC_ORIG_ITEM_NR
+    from (
+        select MAIN_ITEM_NAME_{{country_code_2_char}} as ITEM_NAME_LOCAL,
+            MAIN_ITEM_NR as SRC_ORIG_ITEM_NR,
+            ROW_NUMBER() OVER(
+            PARTITION BY MAIN_ITEM_NR
+            ORDER BY MAIN_ITEM_CREATION_DT DESC
+            ) as ROW_NR
+        from UAPC.DATA_SHARED_LDL.P_LEW_BIL_T_DIM_MAIN_ITEM
+        )
+    where ROW_NR = 1
     );
-
 
 /* Takes all info we need from P_LEW_BIL_V_ITEM_HIERARCHY
  on SRC_ORIG_ITEM_NR level. In most cases all ITEM_SID belonging to one SRC_ORIG_ITEM_NR
