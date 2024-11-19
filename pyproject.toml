@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "promoai"
-version = "0.2.2"
+version = "0.3.0"
 description = ""
 authors = ["Felix Martinsson <felix.martinsson@lidl.se>"]
 license = "Proprietary"
@@ -25,7 +25,7 @@ setuptools = "65.6.3"
 traitlets = "~5.7.1"
 virtualenv = "20.16.7"
 wheel = "0.38.4"
-infrastructure_api = "^1.4"
+infrastructure_api = "*"
 comm = "^0.2.2"
 psutil = "^6.0.0"
 colorlog = "*"
