@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 from typing import Tuple, Union
 
@@ -94,6 +95,9 @@ class PromoModel:
     def train(self, input_df: DataFrame) -> Tuple[dict[str, dict[str, DataFrame]], dict[str, DataFrame]]:
         output_by_category: dict[str, dict[str, DataFrame]] = {}
         rhat_by_category: dict[str, DataFrame] = {}
+
+        indices_to_drop = self.get_category_indices_inout_to_drop(input_df)
+
         for category in [ASSORTMENT, IN_OUT]:
             df = input_df[input_df[c.CATEGORY_1] == category]
 
@@ -107,6 +111,10 @@ class PromoModel:
                 stan_input = self.get_stan_input_assortment(df, mapping_tables)
             elif category == IN_OUT:
                 stan_input = self.get_stan_input_in_out(df, mapping_tables, output_by_category[ASSORTMENT])
+
+                if indices_to_drop:
+                    stan_input = self.drop_indices_inout(indices_to_drop, stan_input)
+
             else:
                 raise NotImplementedError
 
@@ -126,6 +134,77 @@ class PromoModel:
             self.products_in_scope += list(df[c.SRC_ORIG_ITEM_NR].unique())
 
         return output_by_category, rhat_by_category
+
+    @staticmethod
+    def drop_indices_inout(indices_to_drop: list, stan_input: dict) -> dict:
+        """
+        This function is used to drop specific indices from the input data for the in_out stan model.
+
+        This is done for product categories that are exclusive to assortment and not within the inout data. If not
+        dropped, it would cause a dimensionality mismatch error ijn the stan model.
+
+        Parameters:
+        indices_to_drop (list of int): The indices to be dropped from the input data.
+        stan_input (dict): The input data for the Stan model. It should contain the following keys:
+            'OVERALL_PROMO_PRICE_ELASTICITY', 'GENERIC_ELASTICITY', 'GENERIC_INTERCEPT'.
+
+        Returns:
+        dict: The updated input data for the Stan model after dropping the specified indices.
+        """
+        cols_to_change = ['OVERALL_PROMO_PRICE_ELASTICITY', 'GENERIC_ELASTICITY', 'GENERIC_INTERCEPT']
+        for col in cols_to_change:
+            new_list = [val for i, val in enumerate(stan_input[col]) if i not in indices_to_drop]
+            stan_input[col] = new_list
+        return stan_input
+
+    def get_category_indices_inout_to_drop(self, input_df: DataFrame) -> list[int]:
+        """
+        This function identifies and returns the indices of product categories that are present in 'ASSORTMENT' but not
+        in 'IN_OUT' in the promotion data.
+
+        If product categories (e.g., O&G) are in 'ASSORTMENT' but not in 'IN_OUT' promotions, an info is logged and
+        the indices are returned in a list. If there are product categories only in 'IN_OUT', a critical warning is
+        logged.
+
+        Parameters:
+        input_df (DataFrame): The input DataFrame containing the product categories and their assortment types.
+
+        Returns:
+        product_category_indices (List[int]): A list of indices of the product categories in 'IN_OUT' that are not
+        present in 'ASSORTMENT'.
+        """
+        # TODO: write unit test
+        df_assortment = input_df.loc[input_df[c.CATEGORY_1] == ASSORTMENT]
+        df_inout = input_df.loc[input_df[c.CATEGORY_1] == IN_OUT]
+
+        # find out which values of the column CATEGORY_2 only occur in df_inout and not in df_assortment and vice versa
+        assortment_product_categories = set(df_assortment[c.CATEGORY_2].unique())
+        inout_product_categories = set(df_inout[c.CATEGORY_2].unique())
+
+        unique_categories_to_inout = inout_product_categories - assortment_product_categories
+        unique_categories_to_assortment = assortment_product_categories - inout_product_categories
+
+        product_category_indices = []
+
+        def _get_index_by_product_category(input_df: DataFrame, category: str) -> int:
+            mapping_complete_df = self.create_all_mappings(input_df)[c.CATEGORY_2]
+            idx = mapping_complete_df[mapping_complete_df[c.CATEGORY_2] == category]['CATEGORY_2_ENCODED'].values[0] - 1
+            return idx
+
+        if len(unique_categories_to_inout) > 0:
+            # log a warning message
+            logging.critical(
+                f"There are product categories detected in {IN_OUT} that are not present in {ASSORTMENT}. Please make"
+                f"sure you have defined a mapping in config/pipelines/Promo.yml that defines a replacement category in"
+                f"assortment for each affected category in in_out.")
+        if len(unique_categories_to_assortment) > 0:
+            logging.info(
+                f"There are product categories detected in {ASSORTMENT} that are not present in {IN_OUT}. Removing"
+                f"non-existing categories for in_out model...")
+            # find out which indices to drop
+            product_category_indices = [_get_index_by_product_category(input_df, cat) for cat in unique_categories_to_assortment]
+
+        return product_category_indices
 
     def calculate_uplift_training(self, df: DataFrame) -> DataFrame:
         """Calculates the assortment for training data"""
