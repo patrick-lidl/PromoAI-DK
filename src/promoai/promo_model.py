@@ -141,7 +141,7 @@ class PromoModel:
         This function is used to drop specific indices from the input data for the in_out stan model.
 
         This is done for product categories that are exclusive to assortment and not within the inout data. If not
-        dropped, it would cause a dimensionality mismatch error ijn the stan model.
+        dropped, it would cause a dimensionality mismatch error in the stan model.
 
         Parameters:
         indices_to_drop (list of int): The indices to be dropped from the input data.
@@ -173,7 +173,6 @@ class PromoModel:
         product_category_indices (List[int]): A list of indices of the product categories in 'IN_OUT' that are not
         present in 'ASSORTMENT'.
         """
-        # TODO: write unit test
         df_assortment = input_df.loc[input_df[c.CATEGORY_1] == ASSORTMENT]
         df_inout = input_df.loc[input_df[c.CATEGORY_1] == IN_OUT]
 

@@ -47,7 +47,9 @@ class PriceIndex(Pipeline):
             f"{api_base_uri}/statistics/1.0/data/{dataset_code}?format=JSON&lang=EN"
             f"&sinceTimePeriod={curr_year}&freq=M&coicop={coicop}"
         )
-        geo_data = requests.get(query_url).json()
+        response = requests.get(query_url)
+        response.raise_for_status()  # Raise an exception for 4xx or 5xx status codes
+        geo_data = response.json()
         country_codes = geo_data["dimension"]["geo"]["category"]["label"]
         if country_code not in country_codes:
             raise ValueError(
