@@ -17,6 +17,9 @@ class PromoPredictions(Pipeline):
         future_apt = future_apt[future_apt[c.CAMPAIGN_TYPE] == "NORMAL"]
         future_apt = future_apt[future_apt[c.CATEGORY_1].isin([ASSORTMENT, IN_OUT])]
 
+        # HOTFIX: rename column until regular fix in apt data is merged in main
+        future_apt.rename(columns={"PRICE_x": c.PRICE}, inplace=True)
+
         future_apt_predictions = promo_model.predict(future_apt, predict_quantiles=False)
         future_apt_predictions = future_apt_predictions.dropna(subset=["PURCHASES_PROMO"])
 
