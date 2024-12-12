@@ -1,30 +1,18 @@
 ProcessApt:
-  path: process_apt
-ProcessSeasonality:
   path: promoai
 Preprocessing:
   path: promoai
-ItemInfoSweden:
+ItemInfo:
   path: promoai
 PromoPotential:
   path: promoai
 EvaluatePromoPredictions:
   path: promoai
-AggregatedPrognosis:
-  path: promo_evaluation
 PromoPredictions:
   path: promoai
-CherryPickers:
-  path: promo_evaluation
 PriceIndex:
   path: promoai
 BaselineDemandModel:
   path: promoai
-PromoEvaluationWithPrognosis:
-  path: promo_evaluation
-PromoEvaluationBase:
-  path: promo_evaluation
 Promo:
   path: promoai
-EvaluateBaseline:
-  path: promoai_sweden

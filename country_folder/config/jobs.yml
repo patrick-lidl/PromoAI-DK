@@ -1,5 +1,5 @@
 promoai:
-  run_path: /Workspace/Shared/promoai/${DEPLOYMENT_LABEL}/run_pipeline.py
+  run_path: /Workspace/Shared/promoai/${DEPLOYMENT_LABEL}/run_pipeline_on_databricks.py
   force_recache: "false"
   schedule:
     quartz_cron_expression:

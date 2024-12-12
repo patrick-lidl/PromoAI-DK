@@ -15,12 +15,10 @@ preprocessing:
     timezone_id: Europe/Amsterdam
   pipelines:
     - ProcessApt
-    - ItemInfoSweden
-    - ProcessSeasonality
+    - ItemInfo
     - Preprocessing
     - PromoPotential
     - PriceIndex
     - BaselineDemandModel
-    - CherryPickers
   trigger_jobs:
     - promoai

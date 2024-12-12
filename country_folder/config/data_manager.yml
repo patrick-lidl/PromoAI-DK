@@ -1,11 +1,24 @@
-database:
-  database: UAPC # NEW COUNTRY: UPDATE
-  schema: UAPC_CDSPSE_SE # NEW COUNTRY: UPDATE
-  warehouse: WH_UAPC_CDSPSE_SE # NEW COUNTRY: UPDATE
-  role: R_UAPC_CDSPSE_SE_DBX # NEW COUNTRY: UPDATE
-  account: sit_ino.west-europe.privatelink
-  url: sit_ino.west-europe.privatelink.snowflakecomputing.com
-  local_user: U_UAPC_CDSPSE_SE_DBX # NEW COUNTRY: UPDATE
-  scope: uapc-prj-kv-secret-scope
+connection_settings:
+  UAPC_CDSPBG_BG:
+    credentials:
+      database: UAPC
+      schema: UAPC_CDSPBG_BG
+      warehouse: WH_UAPC_CDSPBG_BG
+      role: R_UAPC_CDSPBG_BG_DBX
+      account: sit_ino.west-europe.privatelink
+      url: sit_ino.west-europe.privatelink.snowflakecomputing.com
+    secret_scope: uapc-prj-kv-secret-scope
+    secrets:
+      user: SnowflakeTechUserName  # Keep this and define the actual value in the .env file
+      password: SnowflakeTechUserSecret  # Keep this and define the actual value in the .env file
+default_database: UAPC_CDSPBG_BG
+secret_scope: uapc-prj-kv-secret-scope
 columns_to_convert_to_date_format:
   - DATE
+snowflake_kwargs:
+  common:
+    currency: BGN
+    country_code_2_char: BG # this is not iso country code, check table UAPC.DATA_SHARED_LDL.P_LEW_BIL_T_DIM_MAIN_ITEM.
+    first_date_in_scope: '2022-01-01'
+  lidl_plus_data:
+    first_lidl_plus_date_in_scope: '2022-01-01'

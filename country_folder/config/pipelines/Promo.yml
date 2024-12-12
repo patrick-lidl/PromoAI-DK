@@ -1,0 +1,80 @@
+lower_interval: 0.1
+upper_interval: 0.9
+priors:
+  ELASTICITY_OVERALL_MEAN: -4
+  ELASTICITY_OVERALL_SD: 1
+  ELASTICITY_SIGMA_MEAN: 2
+  ELASTICITY_SIGMA_SD: 0.5
+  INTERCEPT_OVERALL_MEAN: 0.3
+  INTERCEPT_OVERALL_SD: 0.1
+  INTERCEPT_SIGMA_MEAN: 0.3
+  INTERCEPT_SIGMA_SD: 0.3
+  THRESHOLD_OVERALL_MEAN: 0.05
+  THRESHOLD_OVERALL_SD: 0.025
+  THRESHOLD_SIGMA_MEAN: 0
+  THRESHOLD_SIGMA_SD: 0.25
+  NON_LINEARITY_SIGMA_MEAN: 1
+  NON_LINEARITY_SIGMA_SD: 0.5
+binary_features:
+  - BILLBOARD
+  - GABLE
+  - TV
+  - PAGE_ONE
+  - SALARY_WEEK
+prior_mean_by_feature:
+  BILLBOARD: 0.5
+  GABLE: 0.1
+  TV: 0.1
+  PAGE_ONE: 0.1
+  SALARY_WEEK: 0.1
+prior_std_by_feature:
+  BILLBOARD: 0.02
+  GABLE: 0.02
+  TV: 0.02
+  PAGE_ONE: 0.02
+  SALARY_WEEK: 0.02
+exponential_decay: 0.707 # = np.sqrt(2), means that weight decreases by 0.5 every two year
+value_to_round_to: 0.1
+psychological_thresholds:
+  - 10
+  - 20
+  - 30
+  - 40
+  - 50
+  - 60
+  - 70
+  - 80
+  - 90
+  - 100
+  - 150
+  - 200
+stan_settings:
+  method: sample
+  settings:
+    iter_warmup: 250
+    iter_sampling: 250
+    max_treedepth: 12
+    refresh: 1
+constants:
+  number_of_stores: 206
+  buffer_warehouse: 0.2
+  number_of_warehouses: 3
+timesteps_to_predict: 52
+desired_sales_quota:
+  Food TS: 0.75 # dry
+  Geflügel/Fleisch: 0.82 # meat
+  Kühlung: 0.82 # fridge
+  TiKo: 0.87 # freezer
+  default: 0.75
+required_kollis_not_in_ad:
+  BEMERKUNG_WG_1: 60
+  BEMERKUNG_WG_2: 45
+  BEMERKUNG_WG_3: 40
+required_kollis_in_ad:
+  BEMERKUNG_WG_1: 67
+  BEMERKUNG_WG_2: 71
+  BEMERKUNG_WG_3: 67
+category_to_pool_with_other_category: {}
+  # Only change this if there are unique product categories to inout data (you will get critical warning and error in
+  # the promo pipeline. Example for mapping:
+  # Frischfisch: Geflügel/Fleisch

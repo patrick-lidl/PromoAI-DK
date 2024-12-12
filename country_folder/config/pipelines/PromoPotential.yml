@@ -1,0 +1,8 @@
+days_of_week_stores_opened:  # Check for your country
+  - MON
+  - TUE
+  - WED
+  - THU
+  - FRI
+  - SAT
+  - SUN

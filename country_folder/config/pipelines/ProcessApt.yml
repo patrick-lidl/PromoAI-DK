@@ -1,0 +1,16 @@
+filters_to_apply:
+  remove_row_entries_where_column_is_non_nullable: false
+  filter_discount_price_zero: true
+  filter_unit_prognosis_at_least_one: false
+campaigns_type_to_exclude: ".*NYÖPPNING.*|.*SPECIALKAMPANJ.*|.*TNS.*"  # Check for your country
+default_vat: 0.12
+start_date: "2021-01-01"  # Change as needed
+end_date: "2025-01-01"  # Change as needed
+date_input_format: "%d.%m.%Y"
+binary_feature_conditions:
+  MULTI_BUY: ".* FÖR .*"  # Adapt for your country
+  MAX_BUY: ".*MAX.*"  # Adapt for your country
+  GABLE: ".*GAVEL.*|.*GONDELKOPF.*"  # Adapt for your country
+  TV: ".*TV.*"  # Adapt for your country
+  BILLBOARD: ".*SKYLTNING UTANFÖR BUTIK.*"  # Adapt for your country
+  IN_AD: "^(?!.*EJ I REKLAM).*"  # Adapt for your country

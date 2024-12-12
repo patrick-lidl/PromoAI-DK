@@ -193,6 +193,7 @@ requirements.txt
 cache
 dummy_cache
 debug
+.idea
 
 
 src/flux_driver/models

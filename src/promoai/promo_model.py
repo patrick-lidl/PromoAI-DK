@@ -151,7 +151,7 @@ class PromoModel:
         Returns:
         dict: The updated input data for the Stan model after dropping the specified indices.
         """
-        cols_to_change = ['OVERALL_PROMO_PRICE_ELASTICITY', 'GENERIC_ELASTICITY', 'GENERIC_INTERCEPT']
+        cols_to_change = ["OVERALL_PROMO_PRICE_ELASTICITY", "GENERIC_ELASTICITY", "GENERIC_INTERCEPT"]
         for col in cols_to_change:
             new_list = [val for i, val in enumerate(stan_input[col]) if i not in indices_to_drop]
             stan_input[col] = new_list
@@ -187,7 +187,7 @@ class PromoModel:
 
         def _get_index_by_product_category(input_df: DataFrame, category: str) -> int:
             mapping_complete_df = self.create_all_mappings(input_df)[c.CATEGORY_2]
-            idx = mapping_complete_df[mapping_complete_df[c.CATEGORY_2] == category]['CATEGORY_2_ENCODED'].values[0] - 1
+            idx = mapping_complete_df[mapping_complete_df[c.CATEGORY_2] == category]["CATEGORY_2_ENCODED"].values[0] - 1
             return idx
 
         if len(unique_categories_to_inout) > 0:
@@ -195,13 +195,17 @@ class PromoModel:
             logging.critical(
                 f"There are product categories detected in {IN_OUT} that are not present in {ASSORTMENT}. Please make"
                 f"sure you have defined a mapping in config/pipelines/Promo.yml that defines a replacement category in"
-                f"assortment for each affected category in in_out.")
+                f"assortment for each affected category in in_out."
+            )
         if len(unique_categories_to_assortment) > 0:
             logging.info(
                 f"There are product categories detected in {ASSORTMENT} that are not present in {IN_OUT}. Removing"
-                f"non-existing categories for in_out model...")
+                f"non-existing categories for in_out model..."
+            )
             # find out which indices to drop
-            product_category_indices = [_get_index_by_product_category(input_df, cat) for cat in unique_categories_to_assortment]
+            product_category_indices = [
+                _get_index_by_product_category(input_df, cat) for cat in unique_categories_to_assortment
+            ]
 
         return product_category_indices
 
