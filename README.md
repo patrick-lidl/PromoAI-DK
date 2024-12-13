@@ -98,19 +98,20 @@ Steps:
      - Authentification: set to "Username and password"
      - Username: Artifactory technical user (e.g., t-do-s-uapc-cdspbg)
      - Password: ArtifactoryTechUserApiKey (-> take from Azure Key Vault)
+- Start the cluster
 
 ### 7. Test Docker Image
 - Create a new notebook and check the version of the promoai package that is pre-installed in the docker image you just
 created with the azure pipeline. It should be the newest version avaiable on [jfrog](https://schwarzit.jfrog.io/ui/repos/tree/Properties/xx-sit-uapc-cop-pypi-local/promoai):
 ```rb
 import promoai
-promoai.__version__
+from importlib.metadata import version
+print(version("promoai"))
 ```
 
 ### 8. Adjust PromoAI Asset to your own country
 
 #### General config adjustments
-- make sure environment variables are available (snowflake pw, databricks token, azure blob storage account url/tenant ID/client ID, azure secret, jfrog rtf user/api key)
 - adjust general configs:
 	- config/clusters.yml
 	- config/data_manager.yml
@@ -152,7 +153,7 @@ Example:
 ### 9. Train your model
 Define the train end date as environment variable like this: ``` TRAIN_DATE="2024-11-20" ```. If not defined, monday of last week will be chosen as cutoff. Execute the 'run_pipeline.py' script with pipelines=['Promo'] as an argument. This will execute all tasks upstream of
 the dependency graph of the promo pipeline. As of 04.12.24, this is: ItemInfo, ProcessApt, PromoPotential,
-Preprocessing, BaselineDemandModel, Promo. To visualize the dependency graph, you can use the 'create_dependency_graph'
+Preprocessing, BaselineDemandModel, Promo, PromoPredictions. To visualize the dependency graph, you can use the 'create_dependency_graph'
 method from 'infrastructure_api.task_utils'.
 
 ### 10. Predict with your model
@@ -224,12 +225,15 @@ pre-commit install
 python -c "import cmdstanpy; cmdstanpy.install_cmdstan()"
 ```
 
-8. Adjust the environment variables in .env example file provided in this repo (azure, snowflake, databricks, jfrog)
+10. Adjust the environment variables in .env example file provided in this repo (azure, snowflake, databricks, jfrog)
    - azure IDs, azure secret and snowflake credentials can be accessed from azure portal in the key vault
    - [jfrog](https://schwarzit.jfrog.io/ui/login/): ARTIFACTORY_USER is your windows/mac user and the ARTIFACTORY_API_KEY can you obtain as follows: "welcome, <user>" -> "edit profile "-> "Generate an Identity Token"
 
 
 # FAQ
+
+## What is the Output of the PromoAI Asset?
+The last Pipeline in the Asset is 'PromoPredictions' and its outputs are the two dataframes 'future_apt_predictions.parquet' and 'historical_promo_predictions.parquet'. They contain the predictions for the specified promotion on national level together with additional data such as promotion characteristics. In general, each pipeline such as Preprocessing, Promo, or PromoPredictions has its own output which is saved to the specified 'data' folder location accoring to the env variables (on databricks, that usually is your mounted Azure Project Storage Container 'PromoAI/data/<TRAIN_DATE>'. On local machine, this usually is '/data/<TRAIN_DATE>').
 
 ## Where are outputs saved?
 The inputs and outputs of each pipeline are defined in the definition of the pipeline class. If the "run_pipeline" method contains a return value, such as ```return {"item_info": df, "active_item_info": active}```), then these will be saved in the data/<latest_date> folder. This functionality is abstracted by the Data Manager from the infrastructure-utils package. The location of your data folder is either in your 'promoai' container in azure blob storage or locally in your project root directory, depending on the configuration.
