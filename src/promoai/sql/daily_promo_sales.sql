@@ -9,6 +9,7 @@ from (
         where CURRENCY_ISO_CD = '{{currency}}'
             and DAT_FORMDATE < '{{train_date|add_days(7)}}'
             and discount_id = -1
+            and client_id = {{client_id}}
     ) sales
     inner join (
         select item_info.*,

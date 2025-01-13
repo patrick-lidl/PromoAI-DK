@@ -15,7 +15,9 @@ where item_sid in (
         where CURRENCY_ISO_CD = '{{currency}}'
             and QTY_PIECE_WEIGHT_EJR_ASIS > 0
             and DAT_FORMDATE > '2016-03-31'
-    );
+            and client_id = {{client_id}}
+    )
+    and client_id = {{client_id}};
 
 
 /*
@@ -30,6 +32,7 @@ select max(CASE_FACTOR_EURO) as CASE_FACTOR_EURO,
 from UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_WAWI_ITM_ITEM_WH
     inner join {{"MAX_TABLE_HIERARCHY"|expand_table_name}} max_table_hierarchy on max_table_hierarchy.item_sid = P_LEW_CORE_T_WAWI_ITM_ITEM_WH.item_sid
 where DAT_REC_END = '9999-12-31' -- this means only taking the ones in effect
+    and client_id = {{client_id}}
 group by max_table_hierarchy.SRC_ORIG_ITEM_NR;
 
 
@@ -39,7 +42,9 @@ select ITEM_ID as ITEM_SID,
     -- we divide by 100 since it is in percent
     VAL_DEPOSIT
 from UAPC.DATA_SHARED_LDL.P_LEW_MART_MSI_AC_V_ITM_ITEM vat_data
-    inner join UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_WAWI_REF_VAT reference on vat_data.vat_id = reference.VAT_ID;
+    inner join UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_WAWI_REF_VAT reference on vat_data.vat_id = reference.VAT_ID
+where vat_data.client_id = {{client_id}}
+    and reference.client_id = {{client_id}};
 
 
 create or replace view {{"LOCAL_NAME"|expand_table_name}} as (
@@ -53,6 +58,7 @@ create or replace view {{"LOCAL_NAME"|expand_table_name}} as (
             ORDER BY MAIN_ITEM_CREATION_DT DESC
             ) as ROW_NR
         from UAPC.DATA_SHARED_LDL.P_LEW_BIL_T_DIM_MAIN_ITEM
+        where client_id = {{client_id}}
         )
     where ROW_NR = 1
     );
@@ -122,9 +128,11 @@ from (
                 end
             ) as SUB_ITEM_GRP_NAME
         from UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_HIERARCHY
+        where client_id = {{client_id}}
     ) as hierarchy
     inner join {{"MAX_TABLE_HIERARCHY"|expand_table_name}} max_table_hierarchy on max_table_hierarchy.item_sid = hierarchy.item_sid
     left join {{"VAT"|expand_table_name}} vat on max_table_hierarchy.item_sid = vat.item_sid
     left join UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_WAWI_ITM_ITEM deposit on max_table_hierarchy.item_sid = deposit.item_sid
     left join {{"SIZES"|expand_table_name}} sizes on trim(hierarchy.SRC_ORIG_ITEM_NR) = sizes.SRC_ORIG_ITEM_NR
-    left join {{"LOCAL_NAME"|expand_table_name}} local_name on trim(hierarchy.SRC_ORIG_ITEM_NR) = local_name.SRC_ORIG_ITEM_NR;
+    left join {{"LOCAL_NAME"|expand_table_name}} local_name on trim(hierarchy.SRC_ORIG_ITEM_NR) = local_name.SRC_ORIG_ITEM_NR
+where hierarchy.client_id = {{client_id}};

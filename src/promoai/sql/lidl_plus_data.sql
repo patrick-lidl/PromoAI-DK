@@ -39,6 +39,7 @@ from (
                     ) as COUPON_PROMO_BENEFIT_TXT,
                     SRC_COUPON_PROMO_NR
                 from UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_COUPON_PROMOTION_HIST
+                where client_id = {{client_id}}
             ) promotions on receipts.SRC_COUPON_PROMO_NR = promotions.SRC_COUPON_PROMO_NR
             left join (
                 select (
@@ -53,11 +54,14 @@ from (
                     ) as COUPON_PROMO_TYPE_DESCR,
                     coupon_promo_type_sid
                 from UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_REF_COUPON_PROMOTION_TYPE
+                where client_id = {{client_id}}
             ) promotion_type on promotions.coupon_promo_type_sid = promotion_type.coupon_promo_type_sid
             left join {{"MAX_TABLE_HIERARCHY"|expand_table_name}} as max_table_hierarchy on max_table_hierarchy.ITEM_SID = receipts.ITEM_SID
             left join UAPC.DATA_SHARED_LDL.P_LEW_CORE_AC_V_POS_DISCOUNT discount on receipts.discount_sid = discount.discount_sid
         where RECEIPT_DT >= '{{first_lidl_plus_date_in_scope}}'
             and RECEIPT_DT < '{{train_date|add_days(7)}}'
+            and discount.client_id = {{client_id}}
+            and receipts.client_id = {{client_id}}
         group by all
     ) data
     left join {{"HIERARCHY_UNIQUE"|expand_table_name}} as vat on vat.SRC_ORIG_ITEM_NR = data.SRC_ORIG_ITEM_NR;

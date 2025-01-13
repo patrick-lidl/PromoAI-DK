@@ -14,3 +14,4 @@ from UAPC.DATA_SHARED_LDL.P_LEW_CORE_AC_V_WAWI_ITM_ITEM wawi
     inner join {{"MAX_TABLE_HIERARCHY"|expand_table_name}} hierarchy on wawi.item_sid = hierarchy.item_sid
 where DAT_REC_END >= '2015-01-01'
     and not upper(BUYING_LIST_TYPE_DESC) like '%DUMMY%'
+    and client_id = {{client_id}}

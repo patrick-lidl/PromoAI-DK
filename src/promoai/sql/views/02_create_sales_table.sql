@@ -17,16 +17,19 @@ from (
                         select distinct DAT_VALID_FROM,
                             1 as key
                         from UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_WAWI_ITM_SUP_WH_BUYING_PRICE
+                        where client_id = {{client_id}}
                     ) all_dates
                     inner join (
                         select distinct currency_nr,
                             currency_iso_cd,
                             1 as key
                         from UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_WAWI_REF_WAWI_CURRENCY_RATE
+                        where client_id = {{client_id}}
                     ) currencies on all_dates.key = currencies.key
             ) shell
             left join UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_WAWI_REF_WAWI_CURRENCY_RATE as data on shell.dat_valid_from = data.dat_valid_from
             and shell.currency_nr = data.currency_nr
+            and data.client_id = {{client_id}}
         order by CURRENCY_NR,
             DAT_VALID_FROM
     );
@@ -59,11 +62,14 @@ from UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_WAWI_ITM_SUP_WH_BUYING_PRICE as buying_ta
         select sup_sid,
             MIN(supplier_search_name) AS supplier_search_name
         from UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_WAWI_SUP_SUPPLIER
+        where client_id = {{client_id}}
         group by sup_sid
     ) as supplier on buying_table.sup_sid = supplier.sup_sid
+    and buying_table.client_id = {{client_id}}
     left join {{"CURRENCY_TABLE"|expand_table_name}} as currency_table on buying_table.currency_nr = currency_table.CURRENCY_NR
     and buying_table.DAT_VALID_FROM = currency_table.DAT_VALID_FROM
-where DAT_VALID_UNTIL > '2013-12-31';
+where DAT_VALID_UNTIL > '2013-12-31'
+    and buying_table.client_id = {{client_id}};
 
 
 /*
@@ -78,6 +84,7 @@ from (
             1 as key
         FROM UAPC.DATA_SHARED_LDL.p_lew_mart_msi_ac_v_agg_wh_day_item_ejr_asis
         where DAT_FORMDATE > '2013-12-31'
+            and client_id = {{client_id}}
     ) as dates
     inner join (
         select distinct item_sid,
@@ -151,7 +158,8 @@ select PRICE_RETAIL as PRICE,
     to_char(DAT_VALID_UNTIL) as DATE_UNTIL
 from UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_WAWI_ITM_PRICE
 where DAT_VALID_UNTIL > '2016-03-31'
-    and PRICEGROUP_ID = 10000;
+    and PRICEGROUP_ID = 10000
+    and client_id = {{client_id}};
 
 
 /*
@@ -172,6 +180,7 @@ FROM UAPC.DATA_SHARED_LDL.p_lew_mart_msi_ac_v_agg_wh_day_item_ejr_asis
 where CURRENCY_ISO_CD = '{{currency}}'
     and DAT_FORMDATE > '2016-03-31'
     and discount_id = -1
+    and client_id = {{client_id}}
 group by ITEM_SID,
     DATE;
 
