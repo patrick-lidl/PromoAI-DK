@@ -54,7 +54,7 @@ create or replace view {{"LOCAL_NAME"|expand_table_name}} as (
     from (
         select MAIN_ITEM_NAME_{{country_code_2_char}} as ITEM_NAME_LOCAL,
             MAIN_ITEM_NR as SRC_ORIG_ITEM_NR,
-            BRAND_TYPE_DESRC as BRAND_TYPE,
+            BRAND_TYPE_DESCR as BRAND_TYPE,
             ROW_NUMBER() OVER(
             PARTITION BY MAIN_ITEM_NR
             ORDER BY MAIN_ITEM_CREATION_DT DESC
