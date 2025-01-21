@@ -119,7 +119,11 @@ select distinct trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR,
             PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
             ORDER BY hierarchy.ITEM_SID
         ) as float
-    ) as CONTAINER_DEPOSIT_VALUE
+    ) as CONTAINER_DEPOSIT_VALUE,
+    FIRST_VALUE(deposit.PACKAGETYPE_DESC) OVER (
+        PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+        ORDER BY hierarchy.ITEM_SID
+    ) as PACKAGE, 
 from (
         select * exclude SUB_ITEM_GRP_NAME,
             (
