@@ -70,13 +70,13 @@ stages:
               python$(pythonVersion) -m venv prj-venv &&
               echo "##vso[task.prependpath]$(pwd)/prj-venv/bin"
             displayName: "Create python venv and prepend path"
-          - bash: |
-              set -ux
-              python -m pip install promoai
-            env:
-              PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
-              PIP_EXTRA_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple
-            displayName: "Install promoai"
+          # - bash: |
+          #     set -ux
+          #     python -m pip install promoai
+          #   env:
+          #     PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
+          #     PIP_EXTRA_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple
+          #   displayName: "Install promoai"
           - bash: |
               set -euo pipefail
 
@@ -91,20 +91,20 @@ stages:
               echo "##vso[task.setvariable variable=databricksAadToken;isOutput=true;issecret=true]${AAD_TOKEN}"
             name: retrieve_aad_token_databricks
             displayName: "Retrieve Azure Active Directory token for Databricks"
-          - bash: |
-              set -euxo pipefail
+          # - bash: |
+          #     set -euxo pipefail
 
-              envsubst '${DEPLOYMENT_LABEL}' \
-              < clusters.yml.template \
-              > clusters.yml
+          #     envsubst '${DEPLOYMENT_LABEL}' \
+          #     < clusters.yml.template \
+          #     > clusters.yml
 
-              envsubst '${DEPLOYMENT_LABEL}' \
-              < jobs.yml.template \
-              > jobs.yml
-            workingDirectory: config
-            env:
-              DEPLOYMENT_LABEL: $(deploymentLabel)
-            displayName: "Create job, cluster configs from templates"
+          #     envsubst '${DEPLOYMENT_LABEL}' \
+          #     < jobs.yml.template \
+          #     > jobs.yml
+          #   workingDirectory: config
+          #   env:
+          #     DEPLOYMENT_LABEL: $(deploymentLabel)
+          #   displayName: "Create job, cluster configs from templates"
           - bash: |
               # Recreate shared workspace folder
               databricks workspace delete --recursive /Shared/promoai/$(deploymentLabel) || true
@@ -112,20 +112,21 @@ stages:
 
               databricks workspace import --overwrite --file run_pipeline_on_databricks.py /Shared/promoai/$(deploymentLabel)/run_pipeline_on_databricks.py --format=AUTO
               databricks workspace import-dir --overwrite config /Shared/promoai/$(deploymentLabel)/config
+              databricks workspace import-dir --overwrite sql /Shared/promoai/$(deploymentLabel)/sql
             displayName: "Deploying run_pipline and configs to Databricks"
             env:
               DATABRICKS_TOKEN: $(retrieve_aad_token_databricks.databricksAadToken)
               DATABRICKS_HOST: $(databricksWorkspaceUrl)
               ARTIFACTORY_USER: $(artifactoryUser)
               ARTIFACTORY_API_KEY: $(artifactoryApiKey)
-          - bash: |
-              set -euxo pipefail
-              # recreate jobs
-              python azure_pipelines/refresh_jobs.py
-              python azure_pipelines/clean_up.py
-            displayName: "Recreating jobs on databricks"
-            env:
-              DATABRICKS_TOKEN: $(retrieve_aad_token_databricks.databricksAadToken)
-              DATABRICKS_HOST: $(databricksWorkspaceUrl)
-              ARTIFACTORY_USER: $(artifactoryUser)
-              ARTIFACTORY_API_KEY: $(artifactoryApiKey)
+          # - bash: |
+          #     set -euxo pipefail
+          #     # recreate jobs
+          #     python azure_pipelines/refresh_jobs.py
+          #     python azure_pipelines/clean_up.py
+          #   displayName: "Recreating jobs on databricks"
+          #   env:
+          #     DATABRICKS_TOKEN: $(retrieve_aad_token_databricks.databricksAadToken)
+          #     DATABRICKS_HOST: $(databricksWorkspaceUrl)
+          #     ARTIFACTORY_USER: $(artifactoryUser)
+          #     ARTIFACTORY_API_KEY: $(artifactoryApiKey)

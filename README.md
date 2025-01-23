@@ -71,12 +71,18 @@ Steps:
 
 In case you have problems or receive errors, which you cannot solve yourself reach out to the promoai-asset-team (see authors section in pyproject.toml)
 
-### 5. Set up databricks files and jobs from azure pipeline
+### 5. Set up databricks files/repo
+
+To run the promoai tasks on databricks there are two ways
+
+a) Import your repo to databricks and run from there using the run_pipeline_on_databricks notebook.
+
+b) Create a deployed folder on databricks using the deploy_databricks_resources-pipeline. In the shared workspace it creates a folder promoai/$branch_name that contains
+all relevant files.
 
 Steps:
-1. Replace the docker-image-path in clusters.yml.template with the path to your own builded image.
-2. prepare pipeline (ADO -> pipelines -> New Pipeline -> Azure Git Repo -> Your Repo -> Existing YAML file -> azure_pipelines/deploy_databricks_resources.yaml)
-3. run pipeline on chosen Stage
+1. prepare pipeline (ADO -> pipelines -> New Pipeline -> Azure Git Repo -> Your Repo -> Existing YAML file -> azure_pipelines/deploy_databricks_resources.yaml)
+2. run pipeline on chosen Stage
 
 ### 6. Create a Cluster on Databricks
 - Create a cluster: DB Runtime = 14.3 LTS, Node type = Standard_DS14_v2 (112 GB Memory, 16 Cores). This big cluster is only needed for training and inference of the bayesian model (i.e., pipelines 'Promo' and 'PromoPredictions'). For all other pipelines, please create clone it and adjust the node type to a general purpose node with 14GB of Memory and 4 Cores to avoid unnecessary cloud costs.
