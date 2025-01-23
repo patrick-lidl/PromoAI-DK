@@ -72,12 +72,11 @@ stages:
             displayName: "Create python venv and prepend path"
           - bash: |
               set -ux
-              python -m pip install promoai==0.1.6
-              python -m pip install --upgrade infrastructure-api
+              python -m pip install promoai
             env:
               PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
               PIP_EXTRA_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple
-            displayName: "Install promoai/infrastructure-api"
+            displayName: "Install promoai"
           - bash: |
               set -euo pipefail
 
@@ -111,7 +110,7 @@ stages:
               databricks workspace delete --recursive /Shared/promoai/$(deploymentLabel) || true
               databricks workspace mkdirs /Shared/promoai/$(deploymentLabel)
 
-              databricks workspace import --overwrite --file promoai_nat/run_pipeline.py /Shared/promoai/$(deploymentLabel)/run_pipeline.py --format=AUTO
+              databricks workspace import --overwrite --file run_pipeline_on_databricks.py /Shared/promoai/$(deploymentLabel)/run_pipeline_on_databricks.py --format=AUTO
               databricks workspace import-dir --overwrite config /Shared/promoai/$(deploymentLabel)/config
             displayName: "Deploying run_pipline and configs to Databricks"
             env:

@@ -25,7 +25,7 @@ load_configs("pipelines")
 # COMMAND ----------
 
 import os
-os.getenv("BASE_PATH")  # Verify this is sth. like '/Workspace/Users/eric_henri.fischer@lidl.com/BG.country_folder.promoAI'
+os.getenv("BASE_PATH")  # Verify this is sth. like '/Workspace/Users/eric_henri.fischer@lidl.com/<name_of_your_repo>'
 
 # COMMAND ----------
 

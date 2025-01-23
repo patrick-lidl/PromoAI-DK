@@ -1,5 +1,5 @@
 ProcessApt:
-  path: process_apt
+  path: promoai
 Preprocessing:
   path: promoai
 ItemInfo:
@@ -16,5 +16,3 @@ BaselineDemandModel:
   path: promoai
 Promo:
   path: promoai
-EvaluateBaseline:
-  path: promoai_sweden

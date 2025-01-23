@@ -41,7 +41,7 @@ After this setup, you can run the promoai jobs either manually or schedule it to
 - if you have problems setting up docker, please reach out to the cop ops platforms teams channel
 
 ### 2. Copy files from country folder to your own repo
-First create an own git repository in Azure DevOps if not already done. Then copy the files from the country folder into
+First create an own git repository in Azure DevOps if not already done. Clone your new repo locally. Then copy the files from the country folder from this repository into
 your own repo and place it at **root level**. It should look like this: <br/>
 |_ azure_pipelines/ <br/>
 |_ config/ <br/>
@@ -49,18 +49,15 @@ your own repo and place it at **root level**. It should look like this: <br/>
 |_ dockerfile  <br/>
 |_ run_pipeline_on_databricks.py       <br/>
 |_ ...   <br/>
-This folder contains the following files that you will need later:
-- config templates
-- azure pipelines
-- dockerfile
-- run_pipeline.py
+Push the changes to the remote repo and then clone your repo into your databricks workspace.
 
 ### 3. Change yaml files to fit your country/conditions
 
-The yaml-files in azure-pipelines need to be adapted to your own workspace. for this make the following changes:
+The yaml-files in azure-pipelines need to be adapted to your own workspace. Therefore, make the following changes:
 - set projectId (e.g. cdspse)
 - set projectCountry (most repos have the xx-prefix nowadays, but over time there were multiple naming standards)
-- check if the pattern of ARTIFACTORY_NAME (line 104 in build_docker.yaml) matches the name of your docker repo (best to check on jfrog)
+- set databricksWorkspaceUrl of each stage to your own databricks workspace
+- check if the pattern of ARTIFACTORY_NAME (line 104 in docker_build.yaml) matches the name of your docker repo (best to check on jfrog)
 
 ### 4. Set up docker repository and create docker image
 
@@ -69,7 +66,7 @@ The docker repository for your workspace (in case it does not yet exist), has to
 After receiving access to your own docker repo you can build the necessary docker image (databricks runtime + STAN).
 
 Steps:
-1. prepare pipeline (ADO -> pipelines -> New Pipeline -> Azure Git Repo -> Your Repo -> Existing YAML file -> azure_pipelines/build_docker.yaml)
+1. prepare pipeline (ADO -> pipelines -> New Pipeline -> Azure Git Repo -> Your Repo -> Existing YAML file -> azure_pipelines/docker_build.yaml)
 2. run the pipeline on a reasonable tag (either a number or semver are reasonable choices)
 
 In case you have problems or receive errors, which you cannot solve yourself reach out to the promoai-asset-team (see authors section in pyproject.toml)
@@ -252,3 +249,6 @@ Yes! You can use the 'create_dependency_graph' method from 'infrastructure_api.t
 
 ## How to add a new binary feature?
 Go to config/pipelines/Promo.yml and add them to the list of binary features and add priors for mean/variance
+
+## What if promotions span over more than one calendar week?
+As of January, 23rd, this feature is currently in preview and will be released soon.
