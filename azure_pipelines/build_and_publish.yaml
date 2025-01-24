@@ -1,10 +1,11 @@
 trigger:
-  paths:
-    exclude:
-      - README.md
-  tags:
+  branches:
     include:
-      - "*.*.*"
+      - main
+  paths:
+    include:
+      - src/*
+      - tests/*
 
 pool: UAPC-Container-ScaleSet-DEV
 resources:
