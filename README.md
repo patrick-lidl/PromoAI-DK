@@ -26,8 +26,9 @@ After this setup, you can run the promoai jobs either manually or schedule it to
 
 ### 0. Create Azure Blob Storage Container named "promoai" in your Azure Storage Account of your cdsp project in all stages dev, qas, prod
 
-### 1. Enable Databricks Contaner Services
-- (if you already have a docker repo, skip this step): get access to docker repo for your cdsp databricks workspace by creating a NSR it4you ticket as follows: Header: "Custom Docker in PromoAI INT project" Text: "Hi Team, please enable to build custom docker images for databricks clusters in the UAPC project (insert your workspace id. E.g., cdspbg). This is required within the INT project PromoAI and is coordinated with aaron.humm1@lidl.com". Also add aaron.humm1@lidl.com, jakob.schuster@lidl.com to the watch list
+### 1. Enable Docker Repo + Databricks Contaner Services
+
+- (if you already have a docker repo, skip this step): get access to docker repo for your cdsp databricks workspace by creating a NSR it4you ticket as follows: Header: "Docker Repository for CDSPXX-Project" Text: "Hi Team, please add a docker repository for the UAPC project (insert your workspace id. E.g., cdspbg). This is required within the INT project PromoAI and is coordinated with aaron.humm1@lidl.com". Also add aaron.humm1@lidl.com, jakob.schuster@lidl.com to the watch list
 - a workspace admin (usually DnA NAT lead) then needs to activate the custom docker image support in databricks as follows:
    - install databricks CLI (newer go version required that can be installed via homebrew): https://docs.databricks.com/en/dev-tools/cli/install.html
    - configure databricks cli by providing your host workspace url and token: databricks configure --token. The config file under ~/.databrickscfg should look sth. like this:
