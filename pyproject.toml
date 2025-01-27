@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "promoai"
-version = "0.6.1"
+version = "0.6.2"
 description = ""
 authors = ["Felix Martinsson <felix.martinsson@lidl.se>", "Eric Henri Fischer <eric_henri.fischer@lidl.com>", "Ingo Rues <ingo.rues@lidl.com>"]
 license = "Proprietary"

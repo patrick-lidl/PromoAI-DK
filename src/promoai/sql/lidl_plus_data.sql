@@ -54,7 +54,6 @@ from (
                     ) as COUPON_PROMO_TYPE_DESCR,
                     coupon_promo_type_sid
                 from UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_REF_COUPON_PROMOTION_TYPE
-                where client_id = {{client_id}}
             ) promotion_type on promotions.coupon_promo_type_sid = promotion_type.coupon_promo_type_sid
             left join {{"MAX_TABLE_HIERARCHY"|expand_table_name}} as max_table_hierarchy on max_table_hierarchy.ITEM_SID = receipts.ITEM_SID
             left join UAPC.DATA_SHARED_LDL.P_LEW_CORE_AC_V_POS_DISCOUNT discount on receipts.discount_sid = discount.discount_sid

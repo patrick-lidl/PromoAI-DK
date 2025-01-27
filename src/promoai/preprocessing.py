@@ -88,6 +88,7 @@ class Preprocessing(Pipeline):
                 c.PURCHASES_PROMO: "sum",
                 c.TURNOVER: "sum",
                 c.TURNOVER_PROMO: "sum",
+                c.TURNOVER_CAMPAIGN_PERIOD: "sum",
                 c.PRICE: "mean",
                 # the following columns are related to buying prices, and we use first instead of mean
                 # to be robust for changing currencies (otherwise it might change sek to eur
@@ -211,6 +212,9 @@ class Preprocessing(Pipeline):
         df[c.IS_PROMO] = (
             df[c.IS_PROMO].fillna(0) * (df[c.DATE] >= df[c.FIRST_PROMO_DAY]) * (df[c.DATE] <= df[c.LAST_PROMO_DAY])
         ).astype(bool)
+
+        # same as turnover promo except for LP
+        df[c.TURNOVER_CAMPAIGN_PERIOD] = df[c.TURNOVER_PROMO]
 
         # replace purchases and turnover with LP data for LP promos
         for column_out, normal_column, lidl_plus_column in (
