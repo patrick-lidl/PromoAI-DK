@@ -214,7 +214,7 @@ class Preprocessing(Pipeline):
         ).astype(bool)
 
         # same as turnover promo except for LP
-        df[c.TURNOVER_CAMPAIGN_PERIOD] = df[c.TURNOVER_PROMO]
+        df[c.TURNOVER_CAMPAIGN_PERIOD] = df[c.TURNOVER] * df[c.IS_PROMO]
 
         # replace purchases and turnover with LP data for LP promos
         for column_out, normal_column, lidl_plus_column in (
