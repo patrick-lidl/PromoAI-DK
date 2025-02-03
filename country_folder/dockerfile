@@ -7,7 +7,7 @@ RUN apt-get update
 
 RUN /databricks/python3/bin/python -m pip install --upgrade pip \
     && /databricks/python3/bin/python -m pip install promoai --no-cache-dir --extra-index-url=https://${ARTIFACTORY_USER}:${ARTIFACTORY_API_KEY}@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple \
-    --extra-index-url=https://${ARTIFACTORY_USER}:${ARTIFACTORY_API_KEY}@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple \
+    --index-url=https://${ARTIFACTORY_USER}:${ARTIFACTORY_API_KEY}@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple \
     --default-timeout=100000 \
     && rm -rf databricks/python3/lib/python3.10/site-packages/nvidia \
     && /databricks/python3/bin/python -m pip uninstall -y torch \
