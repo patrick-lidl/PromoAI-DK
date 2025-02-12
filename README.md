@@ -259,3 +259,8 @@ Go to config/pipelines/Promo.yml and add them to the list of binary features and
 
 ## What if promotions span over more than one calendar week?
 As of January, 23rd, this feature is currently in preview and will be released soon.
+
+
+# Misc
+
+The package name `promoai` conflicts with another package of the same name on PyPI. As long as the version number of this package is higher, it will take precedence. If the other package is updated to a higher version in the future, please ensure to update this package's version accordingly.
