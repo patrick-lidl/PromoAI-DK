@@ -69,12 +69,11 @@ stages:
           vmImage: "ubuntu-latest"
         steps:
           - bash: |
-              set -ex
-              python -m pip install poetry
-              poetry export -f requirements.txt --without-hashes --with ipython | tail -n +4 > requirements.txt
+              pip install promoai --no-deps
+              pip show promoai | grep Requires | cut -d ' ' -f2- | tr ', ' '\n' > requirements.txt
             env:
-              PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
-            displayName: "Installing poetry and exporting requirements.txt"
+              PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple
+            displayName: "Generate requirements.txt file"
           - bash: |
               set -ex
               echo $(artifactoryApiKey) | docker login --username $(artifactoryUser) --password-stdin schwarzit-docker.jfrog.io

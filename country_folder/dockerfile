@@ -3,11 +3,18 @@ FROM databricksruntime/python:14.3-LTS
 ARG ARTIFACTORY_USER
 ARG ARTIFACTORY_API_KEY
 
+COPY requirements.txt requirements.txt
+
 RUN apt-get update
 
 RUN /databricks/python3/bin/python -m pip install --upgrade pip \
-    && /databricks/python3/bin/python -m pip install promoai --no-cache-dir --extra-index-url=https://${ARTIFACTORY_USER}:${ARTIFACTORY_API_KEY}@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple \
+    && /databricks/python3/bin/python -m pip install promoai --no-deps \
     --index-url=https://${ARTIFACTORY_USER}:${ARTIFACTORY_API_KEY}@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple \
+    --no-cache-dir \
+    && /databricks/python3/bin/python -m pip install -r requirements.txt \
+    --extra-index-url=https://${ARTIFACTORY_USER}:${ARTIFACTORY_API_KEY}@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple \
+    --extra-index-url=https://${ARTIFACTORY_USER}:${ARTIFACTORY_API_KEY}@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple \
+    --no-cache-dir \
     --default-timeout=100000 \
     && rm -rf databricks/python3/lib/python3.10/site-packages/nvidia \
     && /databricks/python3/bin/python -m pip uninstall -y torch \
