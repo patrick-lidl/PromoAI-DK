@@ -140,7 +140,7 @@ Current config options include:
 
 
 #### Psychological Threshold Adjustment
-- Adjust psychological prices config/psychological_thresholds.yml: 10 means that the feature will be true if the non promo price was at least 10 but the promo price is below 10 of your national currency.
+- Adjust psychological prices config/pipelines/Promo.yml: 10 means that the feature will be true if the non promo price was at least 10 but the promo price is below 10 of your national currency.
 
 #### Adjustments in Promo.yml
 If you receive a critical warning executing the 'Promo' pipeline in promo.py/promo_model.py saying: <br>
