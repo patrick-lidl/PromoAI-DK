@@ -47,8 +47,8 @@ transformed parameters{
 model{
     sigma ~ normal(SIGMA, 0.3);
 
-    product_promo_elasticity_modelled ~ normal(OVERALL_PROMO_PRICE_ELASTICITY[NUMBER_OF_PRODUCT_CATEGORIES], PROMO_PRICE_SIGMA);
-    product_promo_elasticity_intercept ~ normal(INTERCEPT_MEAN[PRODUCT_TO_PRODUCT_CATEGORY], 3);
+    product_promo_elasticity_modelled ~ normal(OVERALL_PROMO_PRICE_ELASTICITY[PRODUCT_TO_PRODUCT_CATEGORY], PROMO_PRICE_SIGMA);
+    product_promo_elasticity_intercept ~ normal(INTERCEPT_MEAN, 3);
 
     LOG_UPLIFT ~ normal(
                 product_promo_elasticity[OBSERVATION_TO_PRODUCT] .* asinh(NON_LINEARITY * LOG_PROMO_DEPTH) / NON_LINEARITY
