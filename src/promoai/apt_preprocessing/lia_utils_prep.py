@@ -242,14 +242,34 @@ def _convert_media_placement_list_to_string(data: DataFrame) -> DataFrame:
 
 
 def _get_latest_promotion_entries_with_deleted_promotions_excluded(data: DataFrame) -> DataFrame:
+    # NOTE: promotion id is not unique in a few cases, so we need to add valid_from to the partitionBy clause
     data = data.filter(F.col("deleted_at").isNull())
 
-    def _get_last_row(data: DataFrame) -> DataFrame:
-        return (
-            data.withColumn(
+    def _get_last_row(df: DataFrame) -> DataFrame:
+        # NOTE: long running promotions make this logic more complicated
+        inner = (
+            df.withColumn(
                 "_row_number",
                 F.row_number().over(
-                    Window.partitionBy("promotion_id").orderBy(F.desc("dm_at"), F.desc("source_loaded_at"))
+                    Window.partitionBy(["promotion_id"]).orderBy(F.desc("dm_at"), F.desc("source_loaded_at"))
+                ),
+            )
+            .filter(F.col("_row_number") == 1)[["promotion_id", "dm_at", "source_loaded_at"]]
+            .dropDuplicates()
+            .join(df, on=["promotion_id", "dm_at", "source_loaded_at"])
+            .groupBy(["promotion_id", "dm_at", "source_loaded_at"])
+            .agg({"valid_from": "min", "valid_to": "max"})
+            .withColumnRenamed("min(valid_from)", "valid_from")
+            .withColumnRenamed("max(valid_to)", "valid_to")
+        )
+
+        return (
+            df.drop("valid_from", "valid_to")
+            .join(inner, on=["promotion_id", "dm_at", "source_loaded_at"])
+            .withColumn(
+                "_row_number",
+                F.row_number().over(
+                    Window.partitionBy(["promotion_id"]).orderBy(F.desc("dm_at"), F.desc("source_loaded_at"))
                 ),
             )
             .filter(F.col("_row_number") == 1)
@@ -260,6 +280,7 @@ def _get_latest_promotion_entries_with_deleted_promotions_excluded(data: DataFra
     media_data = [
         _get_last_row(data.filter(F.col("media_placement_type") == media_type)).select(
             F.col("promotion_id"),
+            F.col("valid_from"),
             F.col("media_placement_list").alias(f"media_placement_{media_type}"),
         )
         for media_type in media_types
@@ -268,7 +289,7 @@ def _get_latest_promotion_entries_with_deleted_promotions_excluded(data: DataFra
     data = _get_last_row(data.drop("media_placement_list"))
 
     for current in media_data:
-        data = data.join(current, on="promotion_id", how="left")
+        data = data.join(current, on=["promotion_id", "valid_from"], how="left")
 
     return data
 

@@ -83,6 +83,9 @@ class AptPreProcessorBase:
         extra_columns_to_keep: Optional[list[str]] = None,
         date_input_format: str = "%d.%m.%Y",
         campaigns_type_to_exclude: Optional[str] = None,
+        amount_columns_to_clean: Optional[list[str]] = None,
+        columns_to_distribute: Optional[list[str]] = None,
+        distribute_first_week: float = 0.8,
     ) -> None:
         """Inits the instance."""
         self.country = country_short
@@ -96,6 +99,10 @@ class AptPreProcessorBase:
         self.date_input_format = date_input_format
         self.spark = SparkSession.builder.getOrCreate()
         self.campaigns_type_to_exclude = campaigns_type_to_exclude
+
+        self.amount_columns_to_clean = amount_columns_to_clean
+        self.columns_to_distribute = columns_to_distribute
+        self.distribute_first_week = distribute_first_week
 
     @property
     def table_path(self):
@@ -130,7 +137,9 @@ class AptPreProcessorBase:
             data = self._filter_unit_prognosis_at_least_one(data)
 
         if self.campaigns_type_to_exclude:
-            data = data.filter(~F.upper(F.col("KAMPAGNE")).rlike(self.campaigns_type_to_exclude))
+            data = data.filter(
+                ~(F.upper(F.col("KAMPAGNE")).rlike(self.campaigns_type_to_exclude) | F.col("KAMPAGNE").isNull())
+            )
 
         data = _convert_media_placement_list_to_string(data)
         data = _get_latest_promotion_entries_with_deleted_promotions_excluded(data)
@@ -190,8 +199,34 @@ class AptPreProcessorBase:
             ),
             axis=1,
         )
-        df = df.explode("DATE").reset_index(drop=True)
+
+        df = df.reset_index(drop=True)
+        df = df.explode("DATE").reset_index()
+        df["RANK"] = df.groupby("index")["DATE"].rank()
+
+        # assuming campaigns over more than 2 weeks are wrong, and removing thme
+        df = df[df["RANK"] <= 2]
+
+        # distributing columns
+
+        if self.amount_columns_to_clean:
+            for column in self.amount_columns_to_clean:
+                df[column] = df[column].astype(str).str.replace(",", ".").str.extract(r"(\d*\.\d+|\d+)").astype(float)
+
+        if self.columns_to_distribute:
+            df[self.columns_to_distribute] = df[self.columns_to_distribute].where(
+                df.groupby("index")["RANK"].transform("max") == 1,
+                df[self.columns_to_distribute].multiply(
+                    np.where(df["RANK"] == 1, self.distribute_first_week, 1 - self.distribute_first_week),
+                    axis=0,
+                ),
+            )
+
+        # is this needed?
         df["DATE"] = df["DATE"].fillna(pd.to_datetime(df["FIRST_PROMO_DAY"].dt.strftime("%G%V") + "1", format="%G%V%w"))
+
+        df["FIRST_PROMO_DAY"] = df["FIRST_PROMO_DAY"].clip(lower=df["DATE"])
+        df["LAST_PROMO_DAY"] = df["LAST_PROMO_DAY"].clip(upper=df["DATE"] + pd.Timedelta(days=6))
 
         df["START_DAY"] = pd.to_datetime(df["FIRST_PROMO_DAY"]).dt.strftime("%a").str.upper()
         df["END_DAY"] = pd.to_datetime(df["LAST_PROMO_DAY"]).dt.strftime("%a").str.upper()
