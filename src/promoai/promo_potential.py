@@ -10,7 +10,11 @@ class PromoPotential(Pipeline):
     tables_to_save_on_snowflake = ["promo_potential_purchases_dashboard"]
 
     def run_content(
-        self, daily_promo_sales: DataFrame, active_item_info: DataFrame, shelflife: DataFrame
+        self,
+        daily_promo_sales: DataFrame,
+        active_item_info: DataFrame,
+        shelflife: DataFrame,
+        apt_promo_extract: DataFrame,
     ) -> dict[str, DataFrame]:
         """
         Calculates potential purchases (curve) for different levels of aggregation
@@ -18,6 +22,8 @@ class PromoPotential(Pipeline):
         Args:
             daily_promo_sales: Daily sales data of promo items
             active_item_info: Item info data
+            apt_promo_extract: Included in order to make sure this runs after ProcessApt since daily_promo_sales is
+                taking apt_promo_extract from Snowflake, which is not taken into account in pipeline ordering
 
         Returns:
             promo_potential_purchases:
