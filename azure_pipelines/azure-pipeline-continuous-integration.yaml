@@ -59,14 +59,14 @@ stages:
                   fetchDepth: 0
 
                 - bash: |
-                    python$(pythonVersion) -m venv env && source ./env/bin/activate && python -m pip install --upgrade pip && python -m pip install pre-commit pytest poetry==1.8.2
+                    python$(pythonVersion) -m venv env && source ./env/bin/activate && python -m pip install --upgrade pip && python -m pip install pre-commit pytest poetry poetry-plugin-export
 
                   env:
                     PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
                   displayName: "Create python venv & install dependencies"
 
                 - bash: |
-                    source ./env/bin/activate && poetry export -f requirements.txt --without-hashes | tail -n +4 > requirements.txt && python -m pip install -r requirements.txt && python -m pip install --no-deps -e .
+                    source ./env/bin/activate && poetry export --all-extras -f requirements.txt --without-hashes | tail -n +4 > requirements.txt && python -m pip install -r requirements.txt && python -m pip install --no-deps -e .
                   env:
                     PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
                     PIP_EXTRA_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple

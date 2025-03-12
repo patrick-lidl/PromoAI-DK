@@ -8,14 +8,6 @@ from pandas.core.api import DataFrame, Series
 
 import promoai.columns as c
 from promoai.constants import ASSORTMENT, IN_OUT
-from promoai.stan import (
-    create_mapping,
-    create_output_data_stan,
-    create_rhat_table,
-    encode_data,
-    get_encoded,
-    sample_stan_model,
-)
 from promoai.utils import full_union, get_salary_week
 
 
@@ -93,6 +85,13 @@ class PromoModel:
         return df
 
     def train(self, input_df: DataFrame) -> Tuple[dict[str, dict[str, DataFrame]], dict[str, DataFrame]]:
+        from promoai.stan import (
+            create_output_data_stan,
+            create_rhat_table,
+            encode_data,
+            sample_stan_model,
+        )
+
         output_by_category: dict[str, dict[str, DataFrame]] = {}
         rhat_by_category: dict[str, DataFrame] = {}
 
@@ -227,6 +226,8 @@ class PromoModel:
     def get_stan_input_assortment(
         self, df: DataFrame, mapping_tables: dict[str, DataFrame]
     ) -> dict[str, Union[int, list, float, Series, DataFrame]]:
+        from promoai.stan import get_encoded
+
         return {
             **self.priors,
             "PRODUCT_TO_PRODUCT_CATEGORY": list(
@@ -254,6 +255,8 @@ class PromoModel:
     ) -> dict[str, Union[int, list, float, Series, DataFrame]]:
         # simplified products are in/out with just one observation, which means that it is impossible to estimate
         # an uplift, and are handled differently
+
+        from promoai.stan import get_encoded
 
         def _get_value(parameter: str) -> Union[list, float]:
             """
@@ -303,6 +306,8 @@ class PromoModel:
         The required mapping tables are all columns that should be encoded,
         but also the features psychological thresholds and binary features
         """
+
+        from promoai.stan import create_mapping, get_encoded
 
         mapping_tables = {
             column: create_mapping(column, df) for column in [c.DATE, c.SRC_ORIG_ITEM_NR, c.OBSERVATION, c.CATEGORY_2]

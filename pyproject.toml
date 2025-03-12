@@ -1,55 +1,44 @@
-[tool.poetry]
+[project]
+authors = [
+    { name = "Felix Martinsson", email = "<felix.martinsson@lidl.se>" },
+    { name = "Eric Henri Fischer ", email = "<eric_henri.fischer@lidl.com>" },
+    { name = "Ingo Rues", email = "<ingo.rues@lidl.com>" },
+]
 name = "promoai"
-version = "2.2.2"
+version = "2.3.0"
 description = ""
-authors = ["Felix Martinsson <felix.martinsson@lidl.se>", "Eric Henri Fischer <eric_henri.fischer@lidl.com>", "Ingo Rues <ingo.rues@lidl.com>"]
 license = "Proprietary"
+requires-python = ">=3.10, <3.12"
+dependencies = [
+    "pandas[excel,pyarrow] (>=2.2.3,<3.0.0)",
+    "pyaml (>=25.1.0,<26.0.0)",
+    "numpy",
+    "holidays (>=0.68,<0.69)",
+    "colorlog (>=6.9.0,<7.0.0)",
+]
+
+
+[project.optional-dependencies]
+training = [
+    "mlflow>=2.16.2",
+    "neural_wrapper>=1.1.6",
+    "neuralprophet>=0.9.0, <1.0.0",
+    "cmdstanpy>=1.2.4",
+]
+infrastructure = ["infrastructure_api>=4.1.1"]
+
+[tool.poetry]
 packages = [{ include = "promoai", from = "src" }]
 
-[tool.poetry.dependencies]
-python = ">=3.10,<3.12"
-cmdstanpy = "*"
-pandas = { extras = ["excel", "pyarrow"], version = "^2.2.2" }
-python-box = "*"
-python-dotenv = "*"
-pyyaml = "^6.0"
-neural_wrapper = "^1.1"
-neuralprophet = "^0.9"
-mlflow = "*"
-numpy = "*"
-holidays = "*"
-blinker = "1.4"
-reportlab = "*"
-plotly = "*"
-setuptools = "65.6.3"
-traitlets = "~5.7.1"
-virtualenv = "20.16.7"
-wheel = "0.38.4"
-infrastructure_api = "*"
-comm = "^0.2.2"
-psutil = "^6.0.0"
-colorlog = "*"
-ipywidgets = "~7.7.2"
 
 [tool.poetry.group.dev.dependencies]
-nbformat = "*"
-mypy = "*"
-pandas-stubs = "*"
-pytest = "*"
-pre-commit = "*"
-ruff = "*"
-types-PyYAML = "*"
-
-[tool.poetry.group.interactive.dependencies]
-ipykernel = "~6.29.3"
-ipython = "~8.14.0"
-jupyterlab-widgets = "~1.0.0"
-jupyter_core = "~5.2.0"
-jupyter-client = "^7.3.4"
-jupyter-server = "*"
-ipython-genutils = "~0.2.0"
-jupyter-dash = "*"
-widgetsnbextension = "~3.6.1"
+ruff = "^0.9.10"
+mypy = "^1.15.0"
+nbformat = "^5.10.4"
+pytest = "^8.3.5"
+pandas-stubs = "^2.2.3.250308"
+pre-commit = "^4.1.0"
+types-pyyaml = "^6.0.12.20241230"
 
 [tool.pyright]
 include = ["promoai"]
@@ -66,7 +55,7 @@ priority = "primary"
 
 
 [build-system]
-requires = ["poetry-core>=1.0.0"]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
 
 [tool.pytest.ini_options]
