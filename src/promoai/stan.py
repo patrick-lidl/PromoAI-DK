@@ -3,7 +3,6 @@ from typing import Any, Optional, Union
 
 import numpy as np
 import pandas as pd
-from cmdstanpy import CmdStanMCMC, CmdStanModel
 from infrastructure_api.cache_manager import cache
 from infrastructure_api.config_manager import Config
 from pandas.core.api import DataFrame, Series
@@ -93,7 +92,7 @@ def create_derived_variables(
 
 
 def create_output_data_stan(
-    stan_output: CmdStanMCMC,
+    stan_output,
     dimensionality_mapping: Optional[dict[str, str]] = None,
     mapping_tables: Optional[dict[str, DataFrame]] = None,
 ) -> dict[str, DataFrame]:
@@ -188,7 +187,7 @@ def sample_stan_model(
     stan_file: str,
     stan_input: dict[str, Any],
     force_compile: bool = False,
-) -> CmdStanMCMC:
+):
     """Compiles if needed (otherwise will use cache) then samples
 
     Cmdstan has pre built caching functionality so if the stan file hasn't changed, it will
@@ -201,6 +200,8 @@ def sample_stan_model(
     :param stan_input: all input
     :return: fitted model
     """
+    from cmdstanpy import CmdStanModel
+
     model = CmdStanModel(stan_file=stan_file, force_compile=force_compile)
 
     validate_input(stan_input)
@@ -211,7 +212,7 @@ def sample_stan_model(
 
 
 @cache
-def create_rhat_table(stan_output: CmdStanMCMC) -> DataFrame:
+def create_rhat_table(stan_output) -> DataFrame:
     """Creates a table that summarizes Rhat"""
     return stan_output.summary().dropna().sort_values("R_hat", ascending=False)
 
