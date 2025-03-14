@@ -41,8 +41,8 @@ class ItemInfo(Pipeline):
     def merge_item_type(self, item_info_unscoped, item_type):
         df = item_info_unscoped.merge(item_type, on=[c.SRC_ORIG_ITEM_NR], how="left", validate="1:m")
         df[c.TYPE] = df[c.TYPE].fillna(ASSORTMENT)
-        df["DAT_REC_START"] = df["DAT_REC_START"].fillna(item_info_unscoped["DAT_REC_START"].min())
-        df["DAT_REC_END"] = df["DAT_REC_END"].fillna(item_info_unscoped["DAT_REC_END"].min())
+        df["DAT_REC_START"] = df["DAT_REC_START"].fillna(item_type["DAT_REC_START"].min())
+        df["DAT_REC_END"] = df["DAT_REC_END"].fillna(item_type["DAT_REC_END"].min())
         return df
 
     def adjust_date_end_range(self, df):
