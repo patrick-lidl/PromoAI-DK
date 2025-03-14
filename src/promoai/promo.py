@@ -25,9 +25,11 @@ class Promo(Pipeline):
         output_by_parameter_by_category, rhat_by_category = model.train(df)
 
         model.prepare_parameters_for_prediction(output_by_parameter_by_category)
+        model.create_parameters_for_predict()
 
         return {
             "promo_model": model,
             "promoai_rhat_by_category": rhat_by_category,
             "promoai_output_by_parameter_by_category": output_by_parameter_by_category,
+            "promoai_parameters_for_predict": model.parameters_for_predict,
         }

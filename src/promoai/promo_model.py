@@ -8,7 +8,8 @@ from pandas.core.api import DataFrame, Series
 
 import promoai.columns as c
 from promoai.constants import ASSORTMENT, IN_OUT
-from promoai.utils import full_union, get_salary_week
+from promoai.predict import predict
+from promoai.utils import full_union
 
 
 class PromoModel:
@@ -376,150 +377,29 @@ class PromoModel:
         )
         self.uncertainty_by_item = uncertainty_by_item.set_index(c.SRC_ORIG_ITEM_NR)["UNCERTAINITY"].to_dict()
 
-    def create_elasticity_intercept(self, df: DataFrame) -> DataFrame:
-        if df[c.SRC_ORIG_ITEM_NR].nunique() == 1:
-            item = df[c.SRC_ORIG_ITEM_NR].iloc[0]
-            product_category = df[c.CATEGORY_2].iloc[0]
-            if item in self.product_promo_elasticity[c.SRC_ORIG_ITEM_NR].unique():
-                elasticity = self.product_promo_elasticity.query(f"{c.SRC_ORIG_ITEM_NR} == '{item}'")
-                intercept = self.product_promo_elasticity_intercept.query(f"{c.SRC_ORIG_ITEM_NR} == '{item}'")
-            else:
-                elasticity = self.generic_elasticity.query(f"{c.CATEGORY_2} == '{product_category}'").assign(
-                    **{c.SRC_ORIG_ITEM_NR: item}
-                )
-                intercept = self.generic_intercept.query(f"{c.CATEGORY_2} == '{product_category}'").assign(
-                    **{c.SRC_ORIG_ITEM_NR: item}
-                )
-
-        else:
-            elasticity = self.fill_missing_value_with_generic(
-                df, self.product_promo_elasticity, self.generic_elasticity
-            )
-            intercept = self.fill_missing_value_with_generic(
-                df, self.product_promo_elasticity_intercept, self.generic_intercept
-            )
-
-        elasticity = elasticity.rename(columns={c.VALUE: c.ELASTICITY})
-        intercept = intercept.rename(columns={c.VALUE: c.INTERCEPT})
-
-        return elasticity.merge(intercept, on=[c.SRC_ORIG_ITEM_NR, c.DRAWS], how="inner", validate="1:1")
+    def create_parameters_for_predict(self):
+        self.parameters_for_predict = {
+            "product_promo_elasticity": self.product_promo_elasticity,
+            "generic_elasticity": self.generic_elasticity,
+            "product_promo_elasticity_intercept": self.product_promo_elasticity_intercept,
+            "generic_intercept": self.generic_intercept,
+            "binary_feature_parameters": self.binary_feature_parameters,
+            "binary_features": self.binary_features,
+            "thresholds_parameters": self.thresholds_parameters,
+            "psychological_thresholds": self.psychological_thresholds,
+            "baseline_demand": self.baseline_demand,
+            "non_promo_price_in_out": self.non_promo_price_in_out,
+            "non_linearity": self.non_linearity,
+            "promo_potential_purchases_curve_by_category_days": self.promo_potential_purchases_curve_by_category_days,
+        }
 
     def predict(
         self, df: DataFrame, predict_quantiles: bool = False, lower_interval: float = 0.1, upper_interval: float = 0.9
     ) -> DataFrame:
-        out = df.merge(self.baseline_demand, on=[c.SRC_ORIG_ITEM_NR, c.DATE], how="inner", validate="m:1")
-
-        out = out.merge(
-            self.non_promo_price_in_out[[c.SRC_ORIG_ITEM_NR, c.DATE, c.PRICE]].rename(
-                columns={c.PRICE: "THEORETICAL_BASE_PRICE"}
-            ),
-            on=[c.SRC_ORIG_ITEM_NR, c.DATE],
-            how="left",
-            validate="m:1",
+        return predict(
+            df=df,
+            predict_quantiles=predict_quantiles,
+            lower_interval=lower_interval,
+            upper_interval=upper_interval,
+            **self.parameters_for_predict,
         )
-
-        out[c.PRICE] = out["THEORETICAL_BASE_PRICE"].fillna(out[c.PRICE])
-        out = out.drop(columns="THEORETICAL_BASE_PRICE")
-
-        tables = [
-            method(df)
-            for method in (
-                self.create_thresholds,
-                self.create_binary_features,
-                self.create_elasticity_intercept,
-            )
-        ]
-
-        for table in tables:
-            out = out.merge(
-                table,
-                on=list(
-                    set(out.columns) & set(table.columns) & set([c.DATE, c.SRC_ORIG_ITEM_NR, c.DRAWS, c.PROMO_PRICE])
-                ),
-                how="inner",
-            )
-
-        out[c.UPLIFT] = np.exp(
-            out[c.PSCYHOLOGICAL_THRESHOLD_VALUE]
-            + out[c.BINARY_FEATURES]
-            + out[c.INTERCEPT]
-            + out[c.ELASTICITY]
-            * np.arcsinh(self.non_linearity * np.log(out[c.PROMO_PRICE] / out[c.PRICE]))
-            / self.non_linearity
-        )
-
-        out = out.merge(
-            self.promo_potential_purchases_curve_by_category_days,
-            on=[c.CATEGORY_2, c.START_DAY, c.END_DAY],
-            how="left",
-            validate="m:1",
-        )
-        out[c.UPLIFT] = 1 + (out[c.UPLIFT] - 1) * out[c.CURVE].abs()
-
-        out[c.PURCHASES_PROMO] = out[c.BASELINE] * out[c.UPLIFT]
-
-        out = self.cap_prediction_by_campaign_amount(out)
-        out = self.aggregate_to_quantiles(out, predict_quantiles, lower_interval, upper_interval)
-
-        out = out[[c.DATE, c.SRC_ORIG_ITEM_NR, c.PROMO_PRICE, c.PURCHASES_PROMO, c.BASELINE, c.QUANTILE, c.UPLIFT]]
-
-        if c.PURCHASES_PROMO in df.columns:
-            out = out.rename(columns={c.PURCHASES_PROMO: c.PREDICTION})
-
-        return df.merge(out, on=[c.DATE, c.SRC_ORIG_ITEM_NR, c.PROMO_PRICE], how="left")
-
-    def aggregate_to_quantiles(
-        self, out_data: DataFrame, predict_quantiles: bool, lower_interval: float, upper_interval: float
-    ) -> DataFrame:
-        out_data = (
-            out_data.groupby([c.DATE, c.SRC_ORIG_ITEM_NR, c.PROMO_PRICE])[[c.UPLIFT, c.PURCHASES_PROMO, c.BASELINE]]
-            .quantile([lower_interval, 0.5, upper_interval] if predict_quantiles else [0.5])
-            .reset_index()
-        )
-        return out_data.rename(columns={[column for column in out_data.columns if "level_" in column][0]: c.QUANTILE})
-
-    def cap_prediction_by_campaign_amount(self, df: DataFrame) -> DataFrame:
-        if c.CAMPAIGN_AMOUNT in df.columns:
-            df[c.PURCHASES_PROMO] = df[c.PURCHASES_PROMO].where(
-                df[c.CAMPAIGN_AMOUNT] == 0, df[[c.PURCHASES_PROMO, c.CAMPAIGN_AMOUNT]].min(axis=1)
-            )
-        return df
-
-    def create_binary_features(self, df: DataFrame) -> DataFrame:
-        df = full_union(df, self.binary_feature_parameters)
-
-        df[c.SALARY_WEEK] = get_salary_week(df[c.DATE])
-
-        df[c.BINARY_FEATURES] = 0
-        for feature in self.binary_features:
-            df[c.BINARY_FEATURES] += df[feature].astype(int) * df[feature + "_parameter"]
-
-        return df[[c.DATE, c.SRC_ORIG_ITEM_NR, c.DRAWS, c.BINARY_FEATURES]].drop_duplicates()
-
-    def create_thresholds(self, df: DataFrame) -> DataFrame:
-        out = full_union(self.thresholds_parameters, df[[c.DATE, c.SRC_ORIG_ITEM_NR, c.PROMO_PRICE, c.PRICE]])
-
-        out[c.PSCYHOLOGICAL_THRESHOLD_VALUE] = 0
-
-        for threshold in self.psychological_thresholds:
-            condition = (threshold <= out[c.PRICE]) & (threshold > out[c.PROMO_PRICE])
-            out[c.PSCYHOLOGICAL_THRESHOLD_VALUE] += condition * out[threshold]
-
-        return out[[c.SRC_ORIG_ITEM_NR, c.DATE, c.PROMO_PRICE, c.DRAWS, c.PSCYHOLOGICAL_THRESHOLD_VALUE]]
-
-    @staticmethod
-    def fill_missing_value_with_generic(data: DataFrame, item_value: DataFrame, generic_value: DataFrame):
-        items_without_value = (
-            data[[c.CATEGORY_2, c.SRC_ORIG_ITEM_NR]]
-            .drop_duplicates()
-            .merge(item_value[[c.SRC_ORIG_ITEM_NR]].drop_duplicates().assign(EXCLUDE=1), how="left")
-            .query("EXCLUDE !=1")
-            .drop(columns="EXCLUDE")
-        )
-
-        out = pd.concat(
-            # m:m since item on left and draws on right
-            [item_value, items_without_value.merge(generic_value, on=c.CATEGORY_2, how="inner", validate="m:m")]
-        )
-
-        return out[[c.SRC_ORIG_ITEM_NR, c.DRAWS, c.VALUE]]
