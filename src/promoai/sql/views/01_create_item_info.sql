@@ -50,11 +50,13 @@ where vat_data.client_id = {{client_id}}
 create or replace view {{"LOCAL_NAME"|expand_table_name}} as (
     select ITEM_NAME_LOCAL,
         SRC_ORIG_ITEM_NR,
-        BRAND_TYPE
+        BRAND_TYPE,
+        BRAND
     from (
         select MAIN_ITEM_NAME_{{country_code_2_char}} as ITEM_NAME_LOCAL,
             MAIN_ITEM_NR as SRC_ORIG_ITEM_NR,
             BRAND_TYPE_DESCR as BRAND_TYPE,
+            BRAND_NAME as BRAND,
             ROW_NUMBER() OVER(
             PARTITION BY MAIN_ITEM_NR
             ORDER BY MAIN_ITEM_CREATION_DT DESC
@@ -96,6 +98,10 @@ select distinct trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR,
         PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
         ORDER BY hierarchy.ITEM_SID
     ) as BRAND_TYPE,
+    FIRST_VALUE(local_name.BRAND) OVER (
+        PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+        ORDER BY hierarchy.ITEM_SID
+    ) as BRAND,
     cast(
         FIRST_VALUE(sizes.CASE_FACTOR_EURO) OVER (
             PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
@@ -123,7 +129,7 @@ select distinct trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR,
     FIRST_VALUE(deposit.PACKAGETYPE_DESC) OVER (
         PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
         ORDER BY hierarchy.ITEM_SID
-    ) as PACKAGE, 
+    ) as PACKAGE,
 from (
         select * exclude SUB_ITEM_GRP_NAME,
             (
