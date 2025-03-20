@@ -49,17 +49,22 @@ def predict(
     product_promo_elasticity_intercept: DataFrame,
     generic_intercept: DataFrame,
     binary_feature_parameters: DataFrame,
-    binary_features: DataFrame,
     thresholds_parameters: DataFrame,
-    psychological_thresholds: DataFrame,
     baseline_demand: DataFrame,
     non_promo_price_in_out: DataFrame,
-    non_linearity: float,
+    non_linearity: DataFrame,
     promo_potential_purchases_curve_by_category_days: DataFrame,
     predict_quantiles: bool = False,
     lower_interval: float = 0.1,
     upper_interval: float = 0.9,
 ) -> DataFrame:
+    thresholds_parameters.columns = [
+        int(column) if column.isdigit() else column
+        for column in thresholds_parameters.columns  # type: ignore
+    ]
+    psychological_thresholds = [column for column in thresholds_parameters.columns if type(column) is int]
+    binary_features = [column.split("_")[0] for column in binary_feature_parameters.columns if "parameter" in column]
+
     def create_elasticity_intercept(df: DataFrame) -> DataFrame:
         if df[c.SRC_ORIG_ITEM_NR].nunique() == 1:
             item = df[c.SRC_ORIG_ITEM_NR].iloc[0]
@@ -133,7 +138,9 @@ def predict(
         out[c.PSCYHOLOGICAL_THRESHOLD_VALUE]
         + out[c.BINARY_FEATURES]
         + out[c.INTERCEPT]
-        + out[c.ELASTICITY] * np.arcsinh(non_linearity * np.log(out[c.PROMO_PRICE] / out[c.PRICE])) / non_linearity
+        + out[c.ELASTICITY]
+        * np.arcsinh(non_linearity.iloc[0, 0] * np.log(out[c.PROMO_PRICE] / out[c.PRICE]))
+        / non_linearity.iloc[0, 0]
     )
 
     out = out.merge(

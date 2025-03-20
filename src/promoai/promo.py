@@ -25,11 +25,19 @@ class Promo(Pipeline):
         output_by_parameter_by_category, rhat_by_category = model.train(df)
 
         model.prepare_parameters_for_prediction(output_by_parameter_by_category)
-        model.create_parameters_for_predict()
 
         return {
             "promo_model": model,
             "promoai_rhat_by_category": rhat_by_category,
             "promoai_output_by_parameter_by_category": output_by_parameter_by_category,
-            "promoai_parameters_for_predict": model.parameters_for_predict,
+            "product_promo_elasticity": model.product_promo_elasticity,
+            "generic_elasticity": model.generic_elasticity,
+            "product_promo_elasticity_intercept": model.product_promo_elasticity_intercept,
+            "generic_intercept": model.generic_intercept,
+            "binary_feature_parameters": model.binary_feature_parameters,
+            "thresholds_parameters": model.thresholds_parameters,
+            "baseline_demand": model.baseline_demand,
+            "non_promo_price_in_out": model.non_promo_price_in_out,
+            "non_linearity": model.non_linearity,
+            "promo_potential_purchases_curve_by_category_days": model.promo_potential_purchases_curve_by_category_days,
         }

@@ -369,29 +369,13 @@ class PromoModel:
         self.generic_intercept = output_by_parameter["generic_intercept"].copy()
 
         # instead of saving whole dataframe we just save a value since it should be uncorrelated with each product
-        self.non_linearity = output_by_parameter["non_linearity"]["VALUE"].median()
+        self.non_linearity = pd.DataFrame([output_by_parameter["non_linearity"]["VALUE"].median()])
 
         uncertainty_by_item = self.product_promo_elasticity.groupby(c.SRC_ORIG_ITEM_NR)["VALUE"].std().reset_index()
         uncertainty_by_item["UNCERTAINITY"] = np.where(
             uncertainty_by_item[c.VALUE] > 1.4, "High", np.where(uncertainty_by_item[c.VALUE] > 0.7, "Medium", "Low")
         )
         self.uncertainty_by_item = uncertainty_by_item.set_index(c.SRC_ORIG_ITEM_NR)["UNCERTAINITY"].to_dict()
-
-    def create_parameters_for_predict(self):
-        self.parameters_for_predict = {
-            "product_promo_elasticity": self.product_promo_elasticity,
-            "generic_elasticity": self.generic_elasticity,
-            "product_promo_elasticity_intercept": self.product_promo_elasticity_intercept,
-            "generic_intercept": self.generic_intercept,
-            "binary_feature_parameters": self.binary_feature_parameters,
-            "binary_features": self.binary_features,
-            "thresholds_parameters": self.thresholds_parameters,
-            "psychological_thresholds": self.psychological_thresholds,
-            "baseline_demand": self.baseline_demand,
-            "non_promo_price_in_out": self.non_promo_price_in_out,
-            "non_linearity": self.non_linearity,
-            "promo_potential_purchases_curve_by_category_days": self.promo_potential_purchases_curve_by_category_days,
-        }
 
     def predict(
         self, df: DataFrame, predict_quantiles: bool = False, lower_interval: float = 0.1, upper_interval: float = 0.9
@@ -401,5 +385,14 @@ class PromoModel:
             predict_quantiles=predict_quantiles,
             lower_interval=lower_interval,
             upper_interval=upper_interval,
-            **self.parameters_for_predict,
+            product_promo_elasticity=self.product_promo_elasticity,
+            generic_elasticity=self.generic_elasticity,
+            product_promo_elasticity_intercept=self.product_promo_elasticity_intercept,
+            generic_intercept=self.generic_intercept,
+            binary_feature_parameters=self.binary_feature_parameters,
+            thresholds_parameters=self.thresholds_parameters,
+            baseline_demand=self.baseline_demand,
+            non_promo_price_in_out=self.non_promo_price_in_out,
+            non_linearity=self.non_linearity,
+            promo_potential_purchases_curve_by_category_days=self.promo_potential_purchases_curve_by_category_days,
         )
