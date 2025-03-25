@@ -9,7 +9,7 @@ from pandas.core.api import DataFrame, Series
 import promoai.columns as c
 from promoai.constants import ASSORTMENT, IN_OUT
 from promoai.predict import predict
-from promoai.utils import full_union
+from promoai.utils import create_mapping, encode_data, full_union, get_encoded
 
 
 class PromoModel:
@@ -24,8 +24,8 @@ class PromoModel:
         "product_promo_elasticity_intercept": c.SRC_ORIG_ITEM_NR,
         "sigma_sales": c.SRC_ORIG_ITEM_NR,
         "actual_promo_uplift": c.OBSERVATION,
-        "thresholds_parameters_modelled": c.PSCYHOLOGICAL_THRESHOLD,
-        "thresholds_parameters": c.PSCYHOLOGICAL_THRESHOLD,
+        "thresholds_parameters_modelled": c.PSYCHOLOGICAL_THRESHOLD,
+        "thresholds_parameters": c.PSYCHOLOGICAL_THRESHOLD,
         "binary_features": c.BINARY_FEATURES,
         "overall_promo_price_elasticity": c.CATEGORY_2,
         "generic_elasticity": c.CATEGORY_2,
@@ -85,11 +85,10 @@ class PromoModel:
         df[c.OBSERVATION] = df[c.SRC_ORIG_ITEM_NR] + "_" + df[c.DATE].astype(str)
         return df
 
-    def train(self, input_df: DataFrame) -> Tuple[dict[str, dict[str, DataFrame]], dict[str, DataFrame]]:
+    def train_stan(self, input_df: DataFrame) -> Tuple[dict[str, dict[str, DataFrame]], dict[str, DataFrame]]:
         from promoai.stan import (
             create_output_data_stan,
             create_rhat_table,
-            encode_data,
             sample_stan_model,
         )
 
@@ -130,6 +129,53 @@ class PromoModel:
             )
 
             rhat_by_category[category] = create_rhat_table(stan_output)
+
+            self.products_in_scope += list(df[c.SRC_ORIG_ITEM_NR].unique())
+
+        return output_by_category, rhat_by_category
+
+    def train_pymc(self, input_df: DataFrame) -> Tuple[dict[str, dict[str, DataFrame]], dict[str, DataFrame]]:
+        from promoai.pymc_model import (
+            create_output_data_pymc,
+            create_rhat_table_pymc,
+            sample_pymc_model,
+        )
+
+        output_by_category: dict[str, dict[str, DataFrame]] = {}
+        rhat_by_category: dict[str, DataFrame] = {}
+
+        # Product to Category_2 Mapping has to be executed before filtering for CATEGORY_1
+        # so to create mapping for all CATEGORY_2 values
+        # therefore indices of categories are consistent between ASSORTMENT and IN_OUT
+        mapping_table_category = self.create_defined_mappings(input_df, columns=[c.CATEGORY_2], index_base=0)
+
+        for category in [ASSORTMENT, IN_OUT]:
+            df = input_df[input_df[c.CATEGORY_1] == category]
+
+            if df.empty:
+                continue
+
+            mapping_tables = self.create_all_mappings(df, index_base=0)
+            # use mapping_table containing all categories, to not mix up indexing between ASSORTMENT and IN_OUT
+            mapping_tables.update(mapping_table_category)
+            df = encode_data(df, mapping_tables)
+
+            if category == ASSORTMENT:
+                pymc_input = self.get_pymc_input_assortment(df, mapping_tables)
+            elif category == IN_OUT:
+                pymc_input = self.get_pymc_input_in_out(df, mapping_tables, output_by_category[ASSORTMENT])
+            else:
+                raise NotImplementedError
+
+            idata = sample_pymc_model(
+                pymc_input=pymc_input,
+                category=category,
+                model_settings=self.stan_settings.settings,  # type: ignore # model settings wrapped in stan_settings
+            )
+
+            output_by_category[category] = create_output_data_pymc(idata=idata)
+
+            rhat_by_category[category] = create_rhat_table_pymc(idata=idata)
 
             self.products_in_scope += list(df[c.SRC_ORIG_ITEM_NR].unique())
 
@@ -227,8 +273,6 @@ class PromoModel:
     def get_stan_input_assortment(
         self, df: DataFrame, mapping_tables: dict[str, DataFrame]
     ) -> dict[str, Union[int, list, float, Series, DataFrame]]:
-        from promoai.stan import get_encoded
-
         return {
             **self.priors,
             "PRODUCT_TO_PRODUCT_CATEGORY": list(
@@ -242,7 +286,7 @@ class PromoModel:
             "NUMBER_OF_OBSERVATIONS": len(df),
             "NUMBER_OF_PRODUCTS": len(mapping_tables[c.SRC_ORIG_ITEM_NR]),
             "LOG_PROMO_DEPTH": np.log(df[c.PROMO_DEPTH]),
-            "PSCYCHOLOGICAL_THRESHOLDS": df[self.psychological_thresholds],  # type:ignore
+            "PSYCHOLOGICAL_THRESHOLDS": df[self.psychological_thresholds],  # type:ignore
             "NUMBER_OF_THRESHOLDS": len(self.psychological_thresholds),
             "NUMBER_OF_BINARY_FEATURES": len(self.binary_features),
             "BINARY_FEATURES_MEAN": [self.prior_mean_by_feature[feature] for feature in self.binary_features],
@@ -251,13 +295,38 @@ class PromoModel:
             "WEIGHT": self.exponential_decay ** ((df[c.DATE].max() - df[c.DATE]).dt.days / self.DAYS_IN_YEAR),
         }
 
+    def get_pymc_input_assortment(
+        self,
+        df: DataFrame,
+        mapping_tables: dict[str, DataFrame],
+    ) -> dict[str, Union[int, list, float, Series, DataFrame]]:
+        return {
+            **self.priors,
+            "PRODUCT_TO_PRODUCT_CATEGORY": df.sort_values(get_encoded(c.SRC_ORIG_ITEM_NR)).drop_duplicates(
+                subset=c.SRC_ORIG_ITEM_NR
+            )[get_encoded(c.CATEGORY_2)],
+            "LOG_UPLIFT": np.log(df[c.UPLIFT]),
+            "OBSERVATION_TO_PRODUCT": df[get_encoded(c.SRC_ORIG_ITEM_NR)],
+            "LOG_PROMO_DEPTH": np.log(df[c.PROMO_DEPTH]),
+            "PSYCHOLOGICAL_THRESHOLDS": df[self.psychological_thresholds],  # type:ignore
+            "BINARY_FEATURES_MEAN": [self.prior_mean_by_feature[feature] for feature in self.binary_features],
+            "BINARY_FEATURES_SD": [self.prior_std_by_feature[feature] for feature in self.binary_features],
+            "BINARY_FEATURE_COVARIATES": df[self.binary_features].fillna(0).astype(int),
+            "WEIGHT": self.exponential_decay ** ((df[c.DATE].max() - df[c.DATE]).dt.days / self.DAYS_IN_YEAR),
+            "PRODUCT": df.sort_values(get_encoded(c.SRC_ORIG_ITEM_NR))[c.SRC_ORIG_ITEM_NR].unique(),
+            # use mapping_table since it contains all values and is used to create
+            # observation to product and product to category mapping
+            # otherwise indexing will be incorrect
+            "PRODUCT_CATEGORY": mapping_tables[c.CATEGORY_2]
+            .sort_values(get_encoded(c.CATEGORY_2))[c.CATEGORY_2]
+            .unique(),
+        }
+
     def get_stan_input_in_out(
         self, df: DataFrame, mapping_tables: dict[str, DataFrame], output_by_parameter_assortment
     ) -> dict[str, Union[int, list, float, Series, DataFrame]]:
         # simplified products are in/out with just one observation, which means that it is impossible to estimate
         # an uplift, and are handled differently
-
-        from promoai.stan import get_encoded
 
         def _get_value(parameter: str) -> Union[list, float]:
             """
@@ -275,10 +344,55 @@ class PromoModel:
         return (
             self.get_stan_input_assortment(df, mapping_tables)
             | {
+                # mean divided by 5 to get it on a reason scale
                 "INTERCEPT_MEAN": np.log(df.groupby(c.SRC_ORIG_ITEM_NR)[c.UPLIFT].mean() / 5),
                 "IS_SIMPLIFIED": (
                     df.groupby([get_encoded(c.SRC_ORIG_ITEM_NR)])[c.OBSERVATION].size().sort_index() == 1
                 ).astype(float),
+            }
+            | {
+                parameter.upper(): _get_value(parameter)
+                for parameter in [
+                    "overall_promo_price_elasticity",
+                    "promo_price_sigma",
+                    "non_linearity",
+                    "sigma",
+                    "generic_elasticity",
+                    "generic_intercept",
+                    "thresholds_parameters",
+                    "binary_features",
+                ]
+            }
+        )
+
+    def get_pymc_input_in_out(
+        self,
+        df: DataFrame,
+        mapping_tables: dict[str, DataFrame],
+        output_by_parameter_assortment,
+    ) -> dict[str, Union[int, list, float, Series, DataFrame]]:
+        # simplified products are in/out with just one observation, which means that it is impossible to estimate
+        # an uplift, and are handled differently
+
+        def _get_value(parameter: str) -> Union[Series, float]:
+            """
+            Handles multivariate vs univariate case of parameter
+            """
+            df: DataFrame = output_by_parameter_assortment[parameter]
+            index_columns = [column for column in df.columns if column not in [c.DRAWS, c.VALUE]]
+            if len(index_columns) == 0:
+                return df["VALUE"].median()
+            if len(index_columns) == 1:
+                return df.sort_values(index_columns[0]).groupby(index_columns)["VALUE"].median()
+            else:
+                raise NotImplementedError
+
+        return (
+            self.get_pymc_input_assortment(df=df, mapping_tables=mapping_tables)
+            | {
+                # mean divided by 5 to get it on a reason scale
+                "INTERCEPT_MEAN": np.log(df.groupby(c.SRC_ORIG_ITEM_NR)[c.UPLIFT].mean() / 5),
+                "IS_SIMPLIFIED": df.groupby([get_encoded(c.SRC_ORIG_ITEM_NR)])[c.OBSERVATION].size().sort_index() == 1,
             }
             | {
                 parameter.upper(): _get_value(parameter)
@@ -301,25 +415,29 @@ class PromoModel:
 
         return df
 
-    def create_all_mappings(self, df: DataFrame) -> dict[str, DataFrame]:
+    def create_defined_mappings(self, df: DataFrame, columns: list[str], index_base: int = 1) -> dict[str, DataFrame]:
+        return {column: create_mapping(column, df_to_encode=df, index_base=index_base) for column in columns}
+
+    def create_all_mappings(self, df: DataFrame, index_base: int = 1) -> dict[str, DataFrame]:
         """Creates all the mapping tables
+
+        index_base is used as STAN uses one-based indexing, while python uses zero-based indexing
 
         The required mapping tables are all columns that should be encoded,
         but also the features psychological thresholds and binary features
         """
 
-        from promoai.stan import create_mapping, get_encoded
-
         mapping_tables = {
-            column: create_mapping(column, df) for column in [c.DATE, c.SRC_ORIG_ITEM_NR, c.OBSERVATION, c.CATEGORY_2]
+            column: create_mapping(column, df, index_base=index_base)
+            for column in [c.DATE, c.SRC_ORIG_ITEM_NR, c.OBSERVATION, c.CATEGORY_2]
         }
 
         for column_name, ls in (
-            (c.PSCYHOLOGICAL_THRESHOLD, self.psychological_thresholds),
+            (c.PSYCHOLOGICAL_THRESHOLD, self.psychological_thresholds),
             (c.BINARY_FEATURES, self.binary_features),
         ):
             current_mapping_table = pd.Series(data=ls, name=column_name).to_frame()  # type:ignore
-            current_mapping_table[get_encoded(column_name)] = range(1, len(ls) + 1)  # type:ignore
+            current_mapping_table[get_encoded(column_name)] = range(index_base, len(ls) + index_base)  # type:ignore
             mapping_tables.update({column_name: current_mapping_table})
 
         return mapping_tables
@@ -351,9 +469,9 @@ class PromoModel:
         }
 
         self.thresholds_parameters = (
-            output_by_parameter["thresholds_parameters"][[c.VALUE, c.DRAWS, c.PSCYHOLOGICAL_THRESHOLD]]
-            .rename(columns={c.VALUE: c.PSCYHOLOGICAL_THRESHOLD_VALUE})
-            .pivot(index=c.DRAWS, columns=c.PSCYHOLOGICAL_THRESHOLD, values=c.PSCYHOLOGICAL_THRESHOLD_VALUE)
+            output_by_parameter["thresholds_parameters"][[c.VALUE, c.DRAWS, c.PSYCHOLOGICAL_THRESHOLD]]
+            .rename(columns={c.VALUE: c.PSYCHOLOGICAL_THRESHOLD_VALUE})
+            .pivot(index=c.DRAWS, columns=c.PSYCHOLOGICAL_THRESHOLD, values=c.PSYCHOLOGICAL_THRESHOLD_VALUE)
             .reset_index()
         )
 

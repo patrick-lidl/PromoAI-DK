@@ -22,7 +22,7 @@ class Promo(Pipeline):
 
         df = model.prepare_data(baseline_demand, purchases_prices_promo)
 
-        output_by_parameter_by_category, rhat_by_category = model.train(df)
+        output_by_parameter_by_category, rhat_by_category = model.train_pymc(df)
 
         model.prepare_parameters_for_prediction(output_by_parameter_by_category)
 

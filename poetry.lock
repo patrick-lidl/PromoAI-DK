@@ -212,6 +212,40 @@ url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
 reference = "jfrog"
 
 [[package]]
+name = "arviz"
+version = "0.21.0"
+description = "Exploratory analysis of Bayesian models"
+optional = true
+python-versions = ">=3.10"
+groups = ["main"]
+markers = "extra == \"training\""
+files = [
+    {file = "arviz-0.21.0-py3-none-any.whl", hash = "sha256:fee1008af6d10c35dbd6b3335569d46a685d87be1b23e17f1fd0ef673aae5623"},
+    {file = "arviz-0.21.0.tar.gz", hash = "sha256:ad5c99b998b750e585bdd1f3ba11e3f8729e01d06dc7fdc251450039e88cfd71"},
+]
+
+[package.dependencies]
+h5netcdf = ">=1.0.2"
+matplotlib = ">=3.5"
+numpy = ">=1.23.0"
+packaging = "*"
+pandas = ">=1.5.0"
+scipy = ">=1.9.0"
+setuptools = ">=60.0.0"
+typing-extensions = ">=4.1.0"
+xarray = ">=2022.6.0"
+xarray-einstats = ">=0.3"
+
+[package.extras]
+all = ["bokeh (>=3)", "contourpy", "dask[distributed]", "dm-tree (>=0.1.8)", "netcdf4", "numba", "ujson", "xarray-datatree", "zarr (>=2.5.0,<3)"]
+preview = ["arviz-base[h5netcdf]", "arviz-plots", "arviz-stats[xarray]"]
+
+[package.source]
+type = "legacy"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+reference = "jfrog"
+
+[[package]]
 name = "asn1crypto"
 version = "1.5.1"
 description = "Fast ASN.1 parser and serializer with definitions for private keys, public keys, certificates, CRL, OCSP, CMS, PKCS#3, PKCS#7, PKCS#8, PKCS#12, PKCS#5, X.509 and TSP"
@@ -725,7 +759,7 @@ files = [
     {file = "colorama-0.4.6-py2.py3-none-any.whl", hash = "sha256:4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6"},
     {file = "colorama-0.4.6.tar.gz", hash = "sha256:08695f5cb7ed6e0531a20572697297273c47b8cae5a63ffc6d6ed5c201be6e44"},
 ]
-markers = {main = "(extra == \"training\" or extra == \"infrastructure\") and platform_system == \"Windows\" or sys_platform == \"win32\"", dev = "sys_platform == \"win32\""}
+markers = {main = "sys_platform == \"win32\" or (extra == \"training\" or extra == \"infrastructure\") and platform_system == \"Windows\"", dev = "sys_platform == \"win32\""}
 
 [package.source]
 type = "legacy"
@@ -749,6 +783,26 @@ colorama = {version = "*", markers = "sys_platform == \"win32\""}
 
 [package.extras]
 development = ["black", "flake8", "mypy", "pytest", "types-colorama"]
+
+[package.source]
+type = "legacy"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+reference = "jfrog"
+
+[[package]]
+name = "cons"
+version = "0.4.6"
+description = "An implementation of Lisp/Scheme-like cons in Python."
+optional = true
+python-versions = ">=3.6"
+groups = ["main"]
+markers = "extra == \"training\""
+files = [
+    {file = "cons-0.4.6.tar.gz", hash = "sha256:669fe9d5ee916d5e42b9cac6acc911df803d04f2e945c1604982a04d27a29b47"},
+]
+
+[package.dependencies]
+logical-unification = ">=0.4.0"
 
 [package.source]
 type = "legacy"
@@ -1080,6 +1134,27 @@ files = [
     {file = "et_xmlfile-2.0.0-py3-none-any.whl", hash = "sha256:7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa"},
     {file = "et_xmlfile-2.0.0.tar.gz", hash = "sha256:dab3f4764309081ce75662649be815c4c9081e88f0837825f90fd28317d4da54"},
 ]
+
+[package.source]
+type = "legacy"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+reference = "jfrog"
+
+[[package]]
+name = "etuples"
+version = "0.3.9"
+description = "Python S-expression emulation using tuple-like objects."
+optional = true
+python-versions = ">=3.8"
+groups = ["main"]
+markers = "extra == \"training\""
+files = [
+    {file = "etuples-0.3.9.tar.gz", hash = "sha256:a474e586683d8ba8d842ba29305005ceed1c08371a4b4b0e0e232527137e5ea3"},
+]
+
+[package.dependencies]
+cons = "*"
+multipledispatch = "*"
 
 [package.source]
 type = "legacy"
@@ -1752,6 +1827,76 @@ url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
 reference = "jfrog"
 
 [[package]]
+name = "h5netcdf"
+version = "1.6.1"
+description = "netCDF4 via h5py"
+optional = true
+python-versions = ">=3.9"
+groups = ["main"]
+markers = "extra == \"training\""
+files = [
+    {file = "h5netcdf-1.6.1-py3-none-any.whl", hash = "sha256:1ec75cabd6ab50c6e7109d0c6595eb2960ba0e79fef2257607ab80838d84e6f6"},
+    {file = "h5netcdf-1.6.1.tar.gz", hash = "sha256:7ef4ecd811374d94d29ac5e7f7db71ff59b55ef8eeefbe4ccc2c316853d31894"},
+]
+
+[package.dependencies]
+h5py = "*"
+packaging = "*"
+
+[package.extras]
+test = ["netCDF4", "pytest"]
+
+[package.source]
+type = "legacy"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+reference = "jfrog"
+
+[[package]]
+name = "h5py"
+version = "3.13.0"
+description = "Read and write HDF5 files from Python"
+optional = true
+python-versions = ">=3.9"
+groups = ["main"]
+markers = "extra == \"training\""
+files = [
+    {file = "h5py-3.13.0-cp310-cp310-macosx_10_9_x86_64.whl", hash = "sha256:5540daee2b236d9569c950b417f13fd112d51d78b4c43012de05774908dff3f5"},
+    {file = "h5py-3.13.0-cp310-cp310-macosx_11_0_arm64.whl", hash = "sha256:10894c55d46df502d82a7a4ed38f9c3fdbcb93efb42e25d275193e093071fade"},
+    {file = "h5py-3.13.0-cp310-cp310-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:fb267ce4b83f9c42560e9ff4d30f60f7ae492eacf9c7ede849edf8c1b860e16b"},
+    {file = "h5py-3.13.0-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:d2cf6a231a07c14acd504a945a6e9ec115e0007f675bde5e0de30a4dc8d86a31"},
+    {file = "h5py-3.13.0-cp310-cp310-win_amd64.whl", hash = "sha256:851ae3a8563d87a5a0dc49c2e2529c75b8842582ccaefbf84297d2cfceeacd61"},
+    {file = "h5py-3.13.0-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:8a8e38ef4ceb969f832cc230c0cf808c613cc47e31e768fd7b1106c55afa1cb8"},
+    {file = "h5py-3.13.0-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:f35640e81b03c02a88b8bf99fb6a9d3023cc52f7c627694db2f379e0028f2868"},
+    {file = "h5py-3.13.0-cp311-cp311-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:337af114616f3656da0c83b68fcf53ecd9ce9989a700b0883a6e7c483c3235d4"},
+    {file = "h5py-3.13.0-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:782ff0ac39f455f21fd1c8ebc007328f65f43d56718a89327eec76677ebf238a"},
+    {file = "h5py-3.13.0-cp311-cp311-win_amd64.whl", hash = "sha256:22ffe2a25770a2d67213a1b94f58006c14dce06933a42d2aaa0318c5868d1508"},
+    {file = "h5py-3.13.0-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:477c58307b6b9a2509c59c57811afb9f598aedede24a67da808262dfa0ee37b4"},
+    {file = "h5py-3.13.0-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:57c4c74f627c616f02b7aec608a8c706fe08cb5b0ba7c08555a4eb1dde20805a"},
+    {file = "h5py-3.13.0-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:357e6dc20b101a805ccfd0024731fbaf6e8718c18c09baf3b5e4e9d198d13fca"},
+    {file = "h5py-3.13.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:d6f13f9b5ce549448c01e4dfe08ea8d1772e6078799af2c1c8d09e941230a90d"},
+    {file = "h5py-3.13.0-cp312-cp312-win_amd64.whl", hash = "sha256:21daf38171753899b5905f3d82c99b0b1ec2cbbe282a037cad431feb620e62ec"},
+    {file = "h5py-3.13.0-cp313-cp313-macosx_10_13_x86_64.whl", hash = "sha256:e520ec76de00943dd017c8ea3f354fa1d2f542eac994811943a8faedf2a7d5cb"},
+    {file = "h5py-3.13.0-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:e79d8368cd9295045956bfb436656bea3f915beaa11d342e9f79f129f5178763"},
+    {file = "h5py-3.13.0-cp313-cp313-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:56dd172d862e850823c4af02dc4ddbc308f042b85472ffdaca67f1598dff4a57"},
+    {file = "h5py-3.13.0-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:be949b46b7388074c5acae017fbbe3e5ba303fd9daaa52157fdfef30bbdacadd"},
+    {file = "h5py-3.13.0-cp313-cp313-win_amd64.whl", hash = "sha256:4f97ecde7ac6513b21cd95efdfc38dc6d19f96f6ca6f2a30550e94e551458e0a"},
+    {file = "h5py-3.13.0-cp39-cp39-macosx_10_9_x86_64.whl", hash = "sha256:82690e89c72b85addf4fc4d5058fb1e387b6c14eb063b0b879bf3f42c3b93c35"},
+    {file = "h5py-3.13.0-cp39-cp39-macosx_11_0_arm64.whl", hash = "sha256:d571644958c5e19a61c793d8d23cd02479572da828e333498c9acc463f4a3997"},
+    {file = "h5py-3.13.0-cp39-cp39-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:560e71220dc92dfa254b10a4dcb12d56b574d2d87e095db20466b32a93fec3f9"},
+    {file = "h5py-3.13.0-cp39-cp39-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:c10f061764d8dce0a9592ce08bfd5f243a00703325c388f1086037e5d619c5f1"},
+    {file = "h5py-3.13.0-cp39-cp39-win_amd64.whl", hash = "sha256:9c82ece71ed1c2b807b6628e3933bc6eae57ea21dac207dca3470e3ceaaf437c"},
+    {file = "h5py-3.13.0.tar.gz", hash = "sha256:1870e46518720023da85d0895a1960ff2ce398c5671eac3b1a41ec696b7105c3"},
+]
+
+[package.dependencies]
+numpy = ">=1.19.3"
+
+[package.source]
+type = "legacy"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+reference = "jfrog"
+
+[[package]]
 name = "holidays"
 version = "0.68"
 description = "Open World Holidays Framework"
@@ -2193,6 +2338,27 @@ url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
 reference = "jfrog"
 
 [[package]]
+name = "logical-unification"
+version = "0.4.6"
+description = "Logical unification in Python"
+optional = true
+python-versions = ">=3.6"
+groups = ["main"]
+markers = "extra == \"training\""
+files = [
+    {file = "logical-unification-0.4.6.tar.gz", hash = "sha256:908435123f8a106fa4dcf9bf1b75c7beb309fa2bbecf277868af8f1c212650a0"},
+]
+
+[package.dependencies]
+multipledispatch = "*"
+toolz = "*"
+
+[package.source]
+type = "legacy"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+reference = "jfrog"
+
+[[package]]
 name = "lz4"
 version = "4.4.3"
 description = "LZ4 Bindings for Python"
@@ -2286,6 +2452,37 @@ files = [
 [package.extras]
 docs = ["mdx-gh-links (>=0.2)", "mkdocs (>=1.5)", "mkdocs-gen-files", "mkdocs-literate-nav", "mkdocs-nature (>=0.6)", "mkdocs-section-index", "mkdocstrings[python]"]
 testing = ["coverage", "pyyaml"]
+
+[package.source]
+type = "legacy"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+reference = "jfrog"
+
+[[package]]
+name = "markdown-it-py"
+version = "3.0.0"
+description = "Python port of markdown-it. Markdown parsing, done right!"
+optional = true
+python-versions = ">=3.8"
+groups = ["main"]
+markers = "extra == \"training\""
+files = [
+    {file = "markdown-it-py-3.0.0.tar.gz", hash = "sha256:e3f60a94fa066dc52ec76661e37c851cb232d92f9886b15cb560aaada2df8feb"},
+    {file = "markdown_it_py-3.0.0-py3-none-any.whl", hash = "sha256:355216845c60bd96232cd8d8c40e8f9765cc86f46880e43a8fd22dc1a1a8cab1"},
+]
+
+[package.dependencies]
+mdurl = ">=0.1,<1.0"
+
+[package.extras]
+benchmarking = ["psutil", "pytest", "pytest-benchmark"]
+code-style = ["pre-commit (>=3.0,<4.0)"]
+compare = ["commonmark (>=0.9,<1.0)", "markdown (>=3.4,<4.0)", "mistletoe (>=1.0,<2.0)", "mistune (>=2.0,<3.0)", "panflute (>=2.3,<3.0)"]
+linkify = ["linkify-it-py (>=1,<3)"]
+plugins = ["mdit-py-plugins"]
+profiling = ["gprof2dot"]
+rtd = ["jupyter_sphinx", "mdit-py-plugins", "myst-parser", "pyyaml", "sphinx", "sphinx-copybutton", "sphinx-design", "sphinx_book_theme"]
+testing = ["coverage", "pytest", "pytest-cov", "pytest-regressions"]
 
 [package.source]
 type = "legacy"
@@ -2427,6 +2624,48 @@ python-dateutil = ">=2.7"
 
 [package.extras]
 dev = ["meson-python (>=0.13.1,<0.17.0)", "pybind11 (>=2.13.2,!=2.13.3)", "setuptools (>=64)", "setuptools_scm (>=7)"]
+
+[package.source]
+type = "legacy"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+reference = "jfrog"
+
+[[package]]
+name = "mdurl"
+version = "0.1.2"
+description = "Markdown URL utilities"
+optional = true
+python-versions = ">=3.7"
+groups = ["main"]
+markers = "extra == \"training\""
+files = [
+    {file = "mdurl-0.1.2-py3-none-any.whl", hash = "sha256:84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8"},
+    {file = "mdurl-0.1.2.tar.gz", hash = "sha256:bb413d29f5eea38f31dd4754dd7377d4465116fb207585f97bf925588687c1ba"},
+]
+
+[package.source]
+type = "legacy"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+reference = "jfrog"
+
+[[package]]
+name = "minikanren"
+version = "1.0.3"
+description = "Relational programming in Python"
+optional = true
+python-versions = ">=3.6"
+groups = ["main"]
+markers = "extra == \"training\""
+files = [
+    {file = "miniKanren-1.0.3.tar.gz", hash = "sha256:1ec8bdb01144ad5e8752c7c297fb8a122db920f859276d25a72d164e998d7f6e"},
+]
+
+[package.dependencies]
+cons = ">=0.4.0"
+etuples = ">=0.3.1"
+logical-unification = ">=0.4.1"
+multipledispatch = "*"
+toolz = "*"
 
 [package.source]
 type = "legacy"
@@ -2710,6 +2949,24 @@ files = [
 
 [package.dependencies]
 typing-extensions = {version = ">=4.1.0", markers = "python_version < \"3.11\""}
+
+[package.source]
+type = "legacy"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+reference = "jfrog"
+
+[[package]]
+name = "multipledispatch"
+version = "1.0.0"
+description = "Multiple dispatch"
+optional = true
+python-versions = "*"
+groups = ["main"]
+markers = "extra == \"training\""
+files = [
+    {file = "multipledispatch-1.0.0-py3-none-any.whl", hash = "sha256:0c53cd8b077546da4e48869f49b13164bebafd0c2a5afceb6bb6a316e7fb46e4"},
+    {file = "multipledispatch-1.0.0.tar.gz", hash = "sha256:5c839915465c68206c3e9c473357908216c28383b425361e5d144594bf85a7e0"},
+]
 
 [package.source]
 type = "legacy"
@@ -4194,6 +4451,27 @@ url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
 reference = "jfrog"
 
 [[package]]
+name = "pygments"
+version = "2.19.1"
+description = "Pygments is a syntax highlighting package written in Python."
+optional = true
+python-versions = ">=3.8"
+groups = ["main"]
+markers = "extra == \"training\""
+files = [
+    {file = "pygments-2.19.1-py3-none-any.whl", hash = "sha256:9ea1544ad55cecf4b8242fab6dd35a93bbce657034b0611ee383099054ab6d8c"},
+    {file = "pygments-2.19.1.tar.gz", hash = "sha256:61c16d2a8576dc0649d9f39e089b5f02bcd27fba10d8fb4dcc28173f7a45151f"},
+]
+
+[package.extras]
+windows-terminal = ["colorama (>=0.4.6)"]
+
+[package.source]
+type = "legacy"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+reference = "jfrog"
+
+[[package]]
 name = "pyjwt"
 version = "2.10.1"
 description = "JSON Web Token implementation in Python"
@@ -4214,6 +4492,36 @@ crypto = ["cryptography (>=3.4.0)"]
 dev = ["coverage[toml] (==5.0.4)", "cryptography (>=3.4.0)", "pre-commit", "pytest (>=6.0.0,<7.0.0)", "sphinx", "sphinx-rtd-theme", "zope.interface"]
 docs = ["sphinx", "sphinx-rtd-theme", "zope.interface"]
 tests = ["coverage[toml] (==5.0.4)", "pytest (>=6.0.0,<7.0.0)"]
+
+[package.source]
+type = "legacy"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+reference = "jfrog"
+
+[[package]]
+name = "pymc"
+version = "5.21.1"
+description = "Probabilistic Programming in Python: Bayesian Modeling and Probabilistic Machine Learning with PyTensor"
+optional = true
+python-versions = ">=3.10"
+groups = ["main"]
+markers = "extra == \"training\""
+files = [
+    {file = "pymc-5.21.1-py3-none-any.whl", hash = "sha256:f6178468c3aa92a99d39277da37a9f886fd8a1edcf83da5c70f978981dc026ea"},
+    {file = "pymc-5.21.1.tar.gz", hash = "sha256:b5ab43e66a6714c37fa9448499d7545c4d275a1d33b644ce753394da09d60dab"},
+]
+
+[package.dependencies]
+arviz = ">=0.13.0"
+cachetools = ">=4.2.1"
+cloudpickle = "*"
+numpy = ">=1.25.0"
+pandas = ">=0.24.0"
+pytensor = ">=2.28.2,<2.29"
+rich = ">=13.7.1"
+scipy = ">=1.4.1"
+threadpoolctl = ">=3.1.0,<4.0.0"
+typing-extensions = ">=3.7.4"
 
 [package.source]
 type = "legacy"
@@ -4288,6 +4596,62 @@ ml = ["numpy (>=1.15,<2)"]
 mllib = ["numpy (>=1.15,<2)"]
 pandas-on-spark = ["numpy (>=1.15,<2)", "pandas (>=1.0.5)", "pyarrow (>=4.0.0)"]
 sql = ["numpy (>=1.15,<2)", "pandas (>=1.0.5)", "pyarrow (>=4.0.0)"]
+
+[package.source]
+type = "legacy"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+reference = "jfrog"
+
+[[package]]
+name = "pytensor"
+version = "2.28.3"
+description = "Optimizing compiler for evaluating mathematical expressions on CPUs and GPUs."
+optional = true
+python-versions = "<3.14,>=3.10"
+groups = ["main"]
+markers = "extra == \"training\""
+files = [
+    {file = "pytensor-2.28.3-cp310-cp310-macosx_11_0_arm64.whl", hash = "sha256:a49f50da4ac2506cb30e4ca12b7063426fe7de0fd4e8fe50ca89126a1649e95e"},
+    {file = "pytensor-2.28.3-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:02a244fbc7cc6905c43ccc1083bfe1482c1f46247b2a643831ec312f92190292"},
+    {file = "pytensor-2.28.3-cp310-cp310-musllinux_1_2_i686.whl", hash = "sha256:7071f30c2964d1b337df22cd84091d4b781cb074b91e1297d9a5dc14555d900c"},
+    {file = "pytensor-2.28.3-cp310-cp310-musllinux_1_2_x86_64.whl", hash = "sha256:5b1ee19c7cc20138521ebccdbcde093dab7f479f81d1076d60739a3bf02e58ce"},
+    {file = "pytensor-2.28.3-cp310-cp310-win_amd64.whl", hash = "sha256:a85b707bf876b158f0ccacc713070e92b15e7b1c8f84da0d15cb157a1a7617cd"},
+    {file = "pytensor-2.28.3-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:b00fdca942b49f69d9e2cbe414b31cffcce60fea61fc38e56af57033515a4a37"},
+    {file = "pytensor-2.28.3-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:116ddff36a83aef82aad49d34dc91874b5baf67ae45f32188c2ef191c2548948"},
+    {file = "pytensor-2.28.3-cp311-cp311-musllinux_1_2_i686.whl", hash = "sha256:ad487f977ab0b18c93471795fd5181aa467dc25a01302eb0ab8daad5751b1958"},
+    {file = "pytensor-2.28.3-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:87fb2c4302e89b56ca19997d8193b6c8c2ed09310b74cdff8fcc44bb3192c345"},
+    {file = "pytensor-2.28.3-cp311-cp311-win_amd64.whl", hash = "sha256:1b0d5d4e7749081aef46e080c653056691de352cca990aaaee62bd3a7fd7ea5d"},
+    {file = "pytensor-2.28.3-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:2790e2bf1708faa09e1c93eaf1317d95c977861cc129013f6a6d097aa1c5d661"},
+    {file = "pytensor-2.28.3-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:ecc8ed978cfa07825ff6ab1205aced1bc43246d7ab2df7d1e457066e158b738b"},
+    {file = "pytensor-2.28.3-cp312-cp312-musllinux_1_2_i686.whl", hash = "sha256:cf3bdec2588b4f579d9b651722ddafb30273316bd47854f258121927865e1b75"},
+    {file = "pytensor-2.28.3-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:c23a85304e1c133b415a5123824fa42f9af8059a50455996859cc471cdcebd75"},
+    {file = "pytensor-2.28.3-cp312-cp312-win_amd64.whl", hash = "sha256:c84af9958294b5b37a8a49f087d7f5936adf1e8ad28118f83ceec4abe3e7b1a4"},
+    {file = "pytensor-2.28.3-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:9285dfb85f667c589920ed461c0d8d4ce70e391f4bf7a3c585035c4a97c24e14"},
+    {file = "pytensor-2.28.3-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:bde87854abd8838e3509140ef75e7187d7f6f29f2ecaf2edd85bde1a3560c8e6"},
+    {file = "pytensor-2.28.3-cp313-cp313-musllinux_1_2_i686.whl", hash = "sha256:e59d56d1cf6637a8bbd284e8d699bcecb2c39facd4dd2beec6d510c98aa067e0"},
+    {file = "pytensor-2.28.3-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:abc2224eadb46403712eebf909fd096dcb112d24cfa2051ad9dfed4c4aa01e36"},
+    {file = "pytensor-2.28.3-cp313-cp313-win_amd64.whl", hash = "sha256:545a55720bdf8e0e8391ee97a5b565a34c6c423b7ba5937f940ea4e3d84a47b1"},
+    {file = "pytensor-2.28.3-py2.py3-none-any.whl", hash = "sha256:0371dc249bf94bfd2fdc925284c20a6f461d294375f183aad227113ed81c9044"},
+    {file = "pytensor-2.28.3.tar.gz", hash = "sha256:50b96758ed8bf55cea07ae8df73fb3a03d1977280239124400124f82e6a144e0"},
+]
+
+[package.dependencies]
+cons = "*"
+etuples = "*"
+filelock = ">=3.15"
+logical-unification = "*"
+miniKanren = "*"
+numpy = ">=1.17.0"
+scipy = ">=1,<2"
+setuptools = ">=59.0.0"
+
+[package.extras]
+complete = ["pytensor[jax]", "pytensor[numba]"]
+development = ["pytensor[complete]", "pytensor[rtd]", "pytensor[tests]"]
+jax = ["jax", "jaxlib"]
+numba = ["llvmlite", "numba (>=0.57)"]
+rtd = ["pydot", "pydot-ng", "pydot2", "pygments", "sphinx (>=5.1.0,<6)"]
+tests = ["coverage (>=5.1)", "pre-commit", "pytest", "pytest-benchmark", "pytest-cov (>=2.6.1)", "pytest-mock", "pytest-sphinx"]
 
 [package.source]
 type = "legacy"
@@ -4738,6 +5102,32 @@ urllib3 = ">=1.21.1,<3"
 [package.extras]
 socks = ["PySocks (>=1.5.6,!=1.5.7)"]
 use-chardet-on-py3 = ["chardet (>=3.0.2,<6)"]
+
+[package.source]
+type = "legacy"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+reference = "jfrog"
+
+[[package]]
+name = "rich"
+version = "13.9.4"
+description = "Render rich text, tables, progress bars, syntax highlighting, markdown and more to the terminal"
+optional = true
+python-versions = ">=3.8.0"
+groups = ["main"]
+markers = "extra == \"training\""
+files = [
+    {file = "rich-13.9.4-py3-none-any.whl", hash = "sha256:6049d5e6ec054bf2779ab3358186963bac2ea89175919d699e378b99738c2a90"},
+    {file = "rich-13.9.4.tar.gz", hash = "sha256:439594978a49a09530cff7ebc4b5c7103ef57baf48d5ea3184f21d9a2befa098"},
+]
+
+[package.dependencies]
+markdown-it-py = ">=2.2.0"
+pygments = ">=2.13.0,<3.0.0"
+typing-extensions = {version = ">=4.0.0,<5.0", markers = "python_version < \"3.11\""}
+
+[package.extras]
+jupyter = ["ipywidgets (>=7.5.1,<9)"]
 
 [package.source]
 type = "legacy"
@@ -5525,6 +5915,24 @@ url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
 reference = "jfrog"
 
 [[package]]
+name = "toolz"
+version = "1.0.0"
+description = "List processing tools and functional utilities"
+optional = true
+python-versions = ">=3.8"
+groups = ["main"]
+markers = "extra == \"training\""
+files = [
+    {file = "toolz-1.0.0-py3-none-any.whl", hash = "sha256:292c8f1c4e7516bf9086f8850935c799a874039c8bcf959d47b600e4c44a6236"},
+    {file = "toolz-1.0.0.tar.gz", hash = "sha256:2c86e3d9a04798ac556793bced838816296a2f085017664e4995cb40a1047a02"},
+]
+
+[package.source]
+type = "legacy"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+reference = "jfrog"
+
+[[package]]
 name = "torch"
 version = "2.6.0"
 description = "Tensors and Dynamic neural networks in Python with strong GPU acceleration"
@@ -5957,6 +6365,67 @@ url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
 reference = "jfrog"
 
 [[package]]
+name = "xarray"
+version = "2025.1.2"
+description = "N-D labeled arrays and datasets in Python"
+optional = true
+python-versions = ">=3.10"
+groups = ["main"]
+markers = "extra == \"training\""
+files = [
+    {file = "xarray-2025.1.2-py3-none-any.whl", hash = "sha256:a7ad6a36c6e0becd67f8aff6a7808d20e4bdcd344debb5205f0a34b1a4a7f8d6"},
+    {file = "xarray-2025.1.2.tar.gz", hash = "sha256:e7675c79ac69d274dd3b3c5450ce57176928d2792947576251ed1c7df1783224"},
+]
+
+[package.dependencies]
+numpy = ">=1.24"
+packaging = ">=23.2"
+pandas = ">=2.1"
+
+[package.extras]
+accel = ["bottleneck", "flox", "numba (>=0.54)", "numbagg", "opt_einsum", "scipy"]
+complete = ["xarray[accel,etc,io,parallel,viz]"]
+dev = ["hypothesis", "jinja2", "mypy", "pre-commit", "pytest", "pytest-cov", "pytest-env", "pytest-timeout", "pytest-xdist", "ruff (>=0.8.0)", "sphinx", "sphinx_autosummary_accessors", "xarray[complete]"]
+etc = ["sparse"]
+io = ["cftime", "fsspec", "h5netcdf", "netCDF4", "pooch", "pydap ; python_version < \"3.10\"", "scipy", "zarr"]
+parallel = ["dask[complete]"]
+viz = ["cartopy", "matplotlib", "nc-time-axis", "seaborn"]
+
+[package.source]
+type = "legacy"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+reference = "jfrog"
+
+[[package]]
+name = "xarray-einstats"
+version = "0.8.0"
+description = "Stats, linear algebra and einops for xarray"
+optional = true
+python-versions = ">=3.10"
+groups = ["main"]
+markers = "extra == \"training\""
+files = [
+    {file = "xarray_einstats-0.8.0-py3-none-any.whl", hash = "sha256:fd00552c3fb5c859b1ebc7c88a97342d3bb93d14bba904c5a9b94a4f724b76b4"},
+    {file = "xarray_einstats-0.8.0.tar.gz", hash = "sha256:7f1573f9bd4d60d6e7ed9fd27c4db39da51ec49bf8ba654d4602a139a6309d7f"},
+]
+
+[package.dependencies]
+numpy = ">=1.23"
+scipy = ">=1.9"
+xarray = ">=2022.09.0"
+
+[package.extras]
+doc = ["furo", "jupyter-sphinx", "matplotlib", "myst-nb", "myst-parser[linkify]", "numpydoc", "sphinx (>=5)", "sphinx-copybutton", "sphinx-design", "sphinx-togglebutton", "watermark"]
+einops = ["einops"]
+numba = ["numba (>=0.55)"]
+test = ["hypothesis", "packaging", "pytest", "pytest-cov"]
+
+[package.source]
+type = "legacy"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+reference = "jfrog"
+
+[[package]]
 name = "xlrd"
 version = "2.0.1"
 description = "Library for developers to extract data from Microsoft Excel (tm) .xls spreadsheet files"
@@ -6126,9 +6595,9 @@ reference = "jfrog"
 
 [extras]
 infrastructure = ["infrastructure_api"]
-training = ["cmdstanpy", "mlflow", "neural_wrapper", "neuralprophet"]
+training = ["cmdstanpy", "mlflow", "neural_wrapper", "neuralprophet", "pymc"]
 
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.10, <3.12"
-content-hash = "f1a1a353ef2a0e78d6d5208269c926f28858b42bd690a20c3d9ed228b5f0b50b"
+content-hash = "ac1cfacff1009c19bbe38137d06326725ec0bd9cfdf7987ae8bdc51a1b94c7d8"

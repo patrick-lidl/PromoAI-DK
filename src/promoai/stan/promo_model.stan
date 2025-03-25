@@ -48,7 +48,7 @@ data{
     // covariates
     vector[NUMBER_OF_OBSERVATIONS] LOG_PROMO_DEPTH;
     matrix[NUMBER_OF_OBSERVATIONS, NUMBER_OF_BINARY_FEATURES] BINARY_FEATURE_COVARIATES;
-    matrix[NUMBER_OF_OBSERVATIONS, NUMBER_OF_THRESHOLDS] PSCYCHOLOGICAL_THRESHOLDS;
+    matrix[NUMBER_OF_OBSERVATIONS, NUMBER_OF_THRESHOLDS] PSYCHOLOGICAL_THRESHOLDS;
 
     // mapping table
     array[NUMBER_OF_OBSERVATIONS] int<lower = 1, upper = NUMBER_OF_PRODUCTS> OBSERVATION_TO_PRODUCT;
@@ -157,7 +157,7 @@ model{
     LOG_UPLIFT ~ normal(
                 product_promo_elasticity[OBSERVATION_TO_PRODUCT] .* asinh(non_linearity * LOG_PROMO_DEPTH) / non_linearity
                 + product_promo_elasticity_intercept[OBSERVATION_TO_PRODUCT]
-                + PSCYCHOLOGICAL_THRESHOLDS * thresholds_parameters
+                + PSYCHOLOGICAL_THRESHOLDS * thresholds_parameters
                 + BINARY_FEATURE_COVARIATES * binary_features
                 , sigma / WEIGHT);
 

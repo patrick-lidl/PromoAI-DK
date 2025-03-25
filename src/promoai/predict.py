@@ -103,13 +103,13 @@ def predict(
     def create_thresholds(df: DataFrame) -> DataFrame:
         out = full_union(thresholds_parameters, df[[c.DATE, c.SRC_ORIG_ITEM_NR, c.PROMO_PRICE, c.PRICE]])
 
-        out[c.PSCYHOLOGICAL_THRESHOLD_VALUE] = 0
+        out[c.PSYCHOLOGICAL_THRESHOLD_VALUE] = 0
 
         for threshold in psychological_thresholds:
             condition = (threshold <= out[c.PRICE]) & (threshold > out[c.PROMO_PRICE])
-            out[c.PSCYHOLOGICAL_THRESHOLD_VALUE] += condition * out[threshold]
+            out[c.PSYCHOLOGICAL_THRESHOLD_VALUE] += condition * out[threshold]
 
-        return out[[c.SRC_ORIG_ITEM_NR, c.DATE, c.PROMO_PRICE, c.DRAWS, c.PSCYHOLOGICAL_THRESHOLD_VALUE]]
+        return out[[c.SRC_ORIG_ITEM_NR, c.DATE, c.PROMO_PRICE, c.DRAWS, c.PSYCHOLOGICAL_THRESHOLD_VALUE]]
 
     out = df.merge(baseline_demand, on=[c.SRC_ORIG_ITEM_NR, c.DATE], how="inner", validate="m:1")
 
@@ -135,7 +135,7 @@ def predict(
         )
 
     out[c.UPLIFT] = np.exp(
-        out[c.PSCYHOLOGICAL_THRESHOLD_VALUE]
+        out[c.PSYCHOLOGICAL_THRESHOLD_VALUE]
         + out[c.BINARY_FEATURES]
         + out[c.INTERCEPT]
         + out[c.ELASTICITY]

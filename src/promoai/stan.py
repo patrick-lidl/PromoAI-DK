@@ -8,75 +8,9 @@ from infrastructure_api.config_manager import Config
 from pandas.core.api import DataFrame, Series
 
 import promoai.columns as c
-from promoai.utils import cast_to_efficient_dtypes, get_unique_list
+from promoai.utils import cast_to_efficient_dtypes, get_encoded, get_first, get_second, get_unique_list
 
 STAN_DIVERGENT_NAME = "divergent__"
-
-
-def create_mapping(column: str, df_to_encode: DataFrame) -> DataFrame:
-    """Create a mapping table for one column
-
-    Takes all unique value in column and assign them a range like 1, 2, 3
-    if column = 'A' and df_to_encode looks like the following:
-        A
-        x
-        y
-        z
-        y
-
-    the output will be:
-    A A_encoded
-    x 1
-    y 2
-    z 3
-
-
-    :param column: column in df_to_encode to be encoded
-    :param df_to_encode: df to encode
-    :return: mapping table
-    """
-
-    mapping_table = df_to_encode[[column]].drop_duplicates().sort_values(by=column)
-    mapping_table[get_encoded(column)] = range(1, len(mapping_table) + 1)
-
-    return mapping_table
-
-
-def encode_data(data: DataFrame, mapping_tables: dict[str, DataFrame]) -> DataFrame:
-    """Adds a column encode(column) for each column with a mapping table
-
-    For each column that has a mapping table, if it exists in data, we add another
-    column called get_encoded(column) with the encoded value
-
-    :param data: data to add encoded columns to
-    :param mapping_tables: {str, df} pair where str is column and df is mapping table
-    :return: data encoded
-    """
-
-    for column, mapping_table in mapping_tables.items():
-        if column in data.columns:
-            data = data.merge(mapping_table)
-
-    return data
-
-
-def get_encoded(name: str) -> str:
-    """Creates name for encoded"""
-    return "_".join([name, c.ENCODED])
-
-
-def get_decoded(name: str) -> str:
-    return name.replace(f"{c.ENCODED}_", "")
-
-
-def get_first(name: str) -> str:
-    """Creates name for first version of a column"""
-    return name + "_1"
-
-
-def get_second(name: str) -> str:
-    """Creates name for second version of a column"""
-    return name + "_2"
 
 
 def create_derived_variables(
