@@ -36,8 +36,5 @@ class Promo(Pipeline):
             "generic_intercept": model.generic_intercept,
             "binary_feature_parameters": model.binary_feature_parameters,
             "thresholds_parameters": model.thresholds_parameters,
-            "baseline_demand": model.baseline_demand,
-            "non_promo_price_in_out": model.non_promo_price_in_out,
             "non_linearity": model.non_linearity,
-            "promo_potential_purchases_curve_by_category_days": model.promo_potential_purchases_curve_by_category_days,
         }
