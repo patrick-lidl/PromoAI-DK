@@ -8,17 +8,7 @@
 CREATE OR REPLACE VIEW {{"MAX_TABLE_HIERARCHY"|expand_table_name}} as
 select distinct trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR,
     hierarchy.ITEM_SID
-from UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_HIERARCHY as hierarchy
-where item_sid in (
-        select distinct ITEM_ID as item_sid
-        from UAPC.DATA_SHARED_LDL.p_lew_mart_msi_ac_v_agg_wh_day_item_ejr_asis
-        where CURRENCY_ISO_CD = '{{currency}}'
-            and QTY_PIECE_WEIGHT_EJR_ASIS > 0
-            and DAT_FORMDATE > '2016-03-31'
-            and client_id = {{client_id}}
-    )
-    and client_id = {{client_id}};
-
+from UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_HIERARCHY as hierarchy;
 
 /*
  Create a table of case factor by ITEM_SID. We take max since in some cases we have several factors,
