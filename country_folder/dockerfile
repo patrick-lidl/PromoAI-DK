@@ -5,8 +5,6 @@ ARG ARTIFACTORY_API_KEY
 
 COPY requirements.txt requirements.txt
 
-RUN apt-get update
-
 RUN /databricks/python3/bin/python -m pip install --upgrade pip \
     && /databricks/python3/bin/python -m pip install promoai --no-deps \
     --index-url=https://${ARTIFACTORY_USER}:${ARTIFACTORY_API_KEY}@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple \
@@ -19,13 +17,6 @@ RUN /databricks/python3/bin/python -m pip install --upgrade pip \
     && rm -rf databricks/python3/lib/python3.10/site-packages/nvidia \
     && /databricks/python3/bin/python -m pip uninstall -y torch \
     && /databricks/python3/bin/python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-
-RUN apt-get -y install make
-RUN apt-get -y install g++
-RUN apt-get -y install gcc
-RUN apt-get -y install git && apt-get clean && rm -rf /var/lib/apt/lists/*
-
-RUN /databricks/python3/bin/python -c "import cmdstanpy; cmdstanpy.install_cmdstan()"
 
 RUN mkdir -p /home/libraries
 
