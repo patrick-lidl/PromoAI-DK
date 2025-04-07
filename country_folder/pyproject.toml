@@ -1,24 +1,65 @@
-[tool.poetry]
+[project]
 name = "promoai_country"
-version = "0.0.1"
+version = "0.1.0"
 description = ""
-authors = ["New Name <new.name@lidl.se>"]
+authors = [{ name = "dummy", email = "dummy@lidl.com" }]
 license = "Proprietary"
+requires-python = ">= 3.10, <3.12"
+dependencies = [
+    "openpyxl",
+    "pandas[excel]>=2",
+    "pyarrow",
+    "xlsxwriter>3.0.8",
+    "promoai>=4.0.1",
+    "regex>=2024.11.6",
+    "numpy",
+    "types-PyYAML",
+]
 
-[tool.poetry.dependencies]
-python = ">=3.10,<3.12"
-promaoi = "^0.6.0"
+[project.optional-dependencies]
+training = [
+    "mlflow>=2.16.2",
+    "neural_wrapper>=1.1.6",
+    "neuralprophet>=0.9.0, <1.0.0",
+    "databricks-sql-connector>=3.6.0",
+    "pymc>=5.22.0",
+]
+infrastructure = ["infrastructure_api>=4.5.0"]
+frontend = [
+    "dash>=2.17.0",
+    "dash_mantine_components",
+    "dash_ag_grid",
+    "dash_bootstrap_components>=1.7.0",
+    "dash_daq",
+    "gunicorn(>=23.0.0,<24.0.0)",
+    "azure-storage-blob",
+    "azure-identity",
+    "portalocker (>=3.1.1,<4.0.0)",
+    "python-box",
+    "python-dotenv",
+    "sqlalchemy",
+]
+competitor = ["huggingface-hub>=0.27.1", "sentence-transformers>=3.3.1"]
+
+[tool.poetry.group.dev.dependencies]
+ruff = "^0.9.10"
+mypy = "^1.15.0"
+nbformat = "^5.10.4"
+pytest = "^8.3.5"
+pandas-stubs = "^2.2.3.250308"
+pre-commit = "^4.1.0"
+types-pyyaml = "^6.0.12.20241230"
+
 
 [[tool.poetry.source]]
 name = "jfrog-cop"
 url = "https://schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple"
-priority = "supplemental"
+priority = "primary"
 
 [[tool.poetry.source]]
 name = "jfrog"
 url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
-priority = "primary"
-
+priority = "supplemental"
 
 [build-system]
 requires = ["poetry-core>=1.0.0"]

@@ -52,6 +52,8 @@ your own repo and place it at **root level**. It should look like this: <br/>
 |_ ...   <br/>
 Push the changes to the remote repo and then clone your repo into your databricks workspace.
 
+_Be aware, that your project needs a valid pyproject.toml and a compatible poetry.lock file to have the pipelines working as intended._
+
 ### 3. Change yaml files to fit your country/conditions
 
 The yaml-files in azure-pipelines need to be adapted to your own workspace. Therefore, make the following changes:

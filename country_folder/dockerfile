@@ -1,25 +1,20 @@
-FROM databricksruntime/python:14.3-LTS
-
+FROM databricksruntime/python:15.4-LTS
 ARG ARTIFACTORY_USER
 ARG ARTIFACTORY_API_KEY
 
 COPY requirements.txt requirements.txt
 
 RUN /databricks/python3/bin/python -m pip install --upgrade pip \
-    && /databricks/python3/bin/python -m pip install promoai --no-deps \
+    && /databricks/python3/bin/python -m pip install --no-cache-dir --extra-index-url=https://${ARTIFACTORY_USER}:${ARTIFACTORY_API_KEY}@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple \
     --index-url=https://${ARTIFACTORY_USER}:${ARTIFACTORY_API_KEY}@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple \
-    --no-cache-dir \
-    && /databricks/python3/bin/python -m pip install -r requirements.txt \
-    --extra-index-url=https://${ARTIFACTORY_USER}:${ARTIFACTORY_API_KEY}@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple \
-    --extra-index-url=https://${ARTIFACTORY_USER}:${ARTIFACTORY_API_KEY}@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple \
-    --no-cache-dir \
-    --default-timeout=100000 \
-    && rm -rf databricks/python3/lib/python3.10/site-packages/nvidia \
+    --default-timeout=100000 -r requirements.txt \
+    && rm -rf databricks/python3/lib/python3.11/site-packages/nvidia \
     && /databricks/python3/bin/python -m pip uninstall -y torch \
     && /databricks/python3/bin/python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
 
 RUN mkdir -p /home/libraries
 
 ENV PYARROW_IGNORE_TIMEZONE="1"
+ENV PYSPARK_PYTHON="/databricks/python3/bin/python3"
 
 CMD ["/bin/bash"]
