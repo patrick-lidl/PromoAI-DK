@@ -59,7 +59,7 @@ def predict(
     upper_interval: float = 0.9,
 ) -> DataFrame:
     thresholds_parameters.columns = [
-        int(column) if column.isdigit() else column
+        int(column) if isinstance(column, str) and column.isdigit() else column
         for column in thresholds_parameters.columns  # type: ignore
     ]
     psychological_thresholds = [column for column in thresholds_parameters.columns if type(column) is int]
