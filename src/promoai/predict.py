@@ -63,7 +63,9 @@ def predict(
         for column in thresholds_parameters.columns  # type: ignore
     ]
     psychological_thresholds = [column for column in thresholds_parameters.columns if type(column) is int]
-    binary_features = [column.split("_")[0] for column in binary_feature_parameters.columns if "parameter" in column]
+    binary_features = [
+        column.split("_parameter")[0] for column in binary_feature_parameters.columns if "parameter" in column
+    ]
 
     def create_elasticity_intercept(df: DataFrame) -> DataFrame:
         if df[c.SRC_ORIG_ITEM_NR].nunique() == 1:
