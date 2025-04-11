@@ -57,16 +57,23 @@ stages:
               steps:
                 - checkout: self
                   fetchDepth: 0
-
                 - bash: |
-                    python$(pythonVersion) -m venv env && source ./env/bin/activate && python -m pip install --upgrade pip && python -m pip install pre-commit pytest poetry poetry-plugin-export
+                    # Replacement for 'UsePythonVersion'. Creates a venv and adds it's path to the $PATH for future tasks
+                    which python$(pythonVersion) || echo "not found"
+                    ls -la /usr/bin/python* || echo "Nno python in /usr/bin"
+                    echo "Python version: $(pythonVersion)"
+                    python$(pythonVersion) -m venv prj-venv &&
+                    echo "##vso[task.prependpath]$(pwd)/prj-venv/bin"
+                  displayName: "Create python venv and prepend path"
+                - bash: |
+                    python -m pip install --upgrade pip && python -m pip install pre-commit pytest poetry poetry-plugin-export
 
                   env:
                     PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
-                  displayName: "Create python venv & install dependencies"
+                  displayName: "install dependencies"
 
                 - bash: |
-                    source ./env/bin/activate && poetry export --all-extras -f requirements.txt --without-hashes | tail -n +4 > requirements.txt && python -m pip install -r requirements.txt && python -m pip install --no-deps -e .
+                    poetry export --all-extras -f requirements.txt --without-hashes | tail -n +4 > requirements.txt && python -m pip install -r requirements.txt && python -m pip install --no-deps -e .
                   env:
                     PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
                     PIP_EXTRA_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple
@@ -74,9 +81,9 @@ stages:
                   displayName: "Install module dependencies"
 
                 - bash: |
-                    source ./env/bin/activate && pre-commit install && pre-commit run --files *
+                    pre-commit install && pre-commit run --files *
                   displayName: "Install & run pre-commit"
 
                 - bash: |
-                    source ./env/bin/activate && python -m pytest tests
+                    python -m pytest tests
                   displayName: "Run tests"

@@ -5,10 +5,10 @@ authors = [
     { name = "Ingo Rues", email = "<ingo.rues@lidl.com>" },
 ]
 name = "promoai"
-version = "4.0.4"
+version = "4.1.0"
 description = ""
 license = "Proprietary"
-requires-python = ">=3.10, <3.12"
+requires-python = ">=3.10, <=3.12"
 dependencies = [
     "pandas[excel,pyarrow] (>=2.2.3,<3.0.0)",
     "pyaml (>=25.1.0,<26.0.0)",
@@ -24,7 +24,7 @@ training = [
     "neural_wrapper>=1.1.6",
     "neuralprophet>=0.9.0, <1.0.0",
     "cmdstanpy>=1.2.4",
-    "pymc (>=5.21.1,<6.0.0)",
+    "pymc>=5.21.1,<6.0.0",
 ]
 infrastructure = ["infrastructure_api>=4.1.1"]
 
@@ -70,8 +70,8 @@ ignore_missing_imports = true
 # Same as Black.
 line-length = 120
 
-# Assume Python 3.10.
-target-version = "py310"
+# Assume Python 3.12.
+target-version = "py312"
 
 src = ["src"]
 
