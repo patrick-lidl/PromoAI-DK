@@ -12,10 +12,12 @@ from UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_HIERARCHY as hierarchy
 inner join (
     select trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR, max(SRC_DAT_VALID_FROM) as SRC_DAT_VALID_FROM
     from UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_HIERARCHY as hierarchy
+    where client_id = {{client_id}}
     group by all
 ) as max_date
     on max_date.SRC_ORIG_ITEM_NR = trim(hierarchy.SRC_ORIG_ITEM_NR)
     and max_date.SRC_DAT_VALID_FROM = hierarchy.SRC_DAT_VALID_FROM;
+    where client_id = {{client_id}}
 
 /*
  Create a table of case factor by ITEM_SID. We take max since in some cases we have several factors,
