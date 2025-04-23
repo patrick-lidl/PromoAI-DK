@@ -43,7 +43,17 @@ class BaselineDemandModel(Pipeline):
         data_to_model[c.BASELINE] = data_to_model.groupby([c.SRC_ORIG_ITEM_NR])[c.BASELINE].ffill()
         data_to_model = data_to_model.dropna()
 
-        data_to_model = data_to_model[data_to_model.groupby(c.SRC_ORIG_ITEM_NR)[c.BASELINE].transform("nunique") >= 18]
+        if min_data_points := self.config.get("min_data_points_for_assortment_baseline"):
+            ids_with_average = (
+                data_to_model.groupby([c.SRC_ORIG_ITEM_NR])[c.BASELINE]
+                .size()
+                .reset_index()
+                .query(f"{c.BASELINE} < {min_data_points}")[c.SRC_ORIG_ITEM_NR]
+                .unique()
+                .tolist()
+            )
+        else:
+            ids_with_average = []
 
         out, _ = run_neural_prophet_weekly(
             df=data_to_model,
@@ -52,6 +62,7 @@ class BaselineDemandModel(Pipeline):
             value_column=c.BASELINE,
             id_column=c.SRC_ORIG_ITEM_NR,
             date_column=c.DATE,
+            ids_with_average=ids_with_average,
         )
 
         return out
@@ -92,15 +103,12 @@ class BaselineDemandModel(Pipeline):
 
         is_active = df[c.ACTIVE_FLAG]
         is_promo = df[c.IS_PROMO]
-        has_sufficient_purchases = df[c.PURCHASES] >= 100
 
         category_in_scope_baseline = df[c.CATEGORY_1].str.contains("|".join(self.CATEGORY_IN_SCOPE_BASELINE))
 
         include = df[c.CATEGORY_2] != "Artikel pauschal"  # not really items but rather gift cards, pant
 
-        df[c.BASELINE_MODEL_IN_SCOPE] = (
-            (~is_promo) & category_in_scope_baseline & is_active & has_sufficient_purchases & include
-        )
+        df[c.BASELINE_MODEL_IN_SCOPE] = (~is_promo) & category_in_scope_baseline & is_active & include
 
         df = df.loc[
             df[c.BASELINE_MODEL_IN_SCOPE],

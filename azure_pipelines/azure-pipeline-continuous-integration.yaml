@@ -21,7 +21,7 @@ variables:
   - name: projectCountry
     value: xx
   - name: pythonVersion
-    value: 3.10
+    value: 3.11
   - name: deploymentStage
     value: DEV
   - name: deploymentStageShort
@@ -57,6 +57,13 @@ stages:
               steps:
                 - checkout: self
                   fetchDepth: 0
+                - bash: |
+                    sudo apt-get update
+                    sudo apt-get install -y software-properties-common
+                    sudo add-apt-repository ppa:deadsnakes/ppa -y
+                    sudo apt-get update
+                    sudo apt-get install -y python3.11 python3.11-venv
+                  displayName: "Install Python 3.11"
                 - bash: |
                     # Replacement for 'UsePythonVersion'. Creates a venv and adds it's path to the $PATH for future tasks
                     which python$(pythonVersion) || echo "not found"
