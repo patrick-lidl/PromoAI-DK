@@ -16,8 +16,8 @@ inner join (
     group by all
 ) as max_date
     on max_date.SRC_ORIG_ITEM_NR = trim(hierarchy.SRC_ORIG_ITEM_NR)
-    and max_date.SRC_DAT_VALID_FROM = hierarchy.SRC_DAT_VALID_FROM;
-    where client_id = {{client_id}}
+    and max_date.SRC_DAT_VALID_FROM = hierarchy.SRC_DAT_VALID_FROM
+    where client_id = {{client_id}};
 
 /*
  Create a table of case factor by ITEM_SID. We take max since in some cases we have several factors,
