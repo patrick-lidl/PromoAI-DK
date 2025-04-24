@@ -40,12 +40,11 @@ class BaselineDemandModel(Pipeline):
         # NOTE: missing data in the end usually exists when the product is no longer on assortment
         # probably these should not have a baseline at all since they are no longer in scope
         # TODO: reconsider this and consider whether to display outdated products in PromoAI
-        data_to_model[c.BASELINE] = data_to_model.groupby([c.SRC_ORIG_ITEM_NR])[c.BASELINE].ffill()
-        data_to_model = data_to_model.dropna()
 
         if min_data_points := self.config.get("min_data_points_for_assortment_baseline"):
             ids_with_average = (
-                data_to_model.groupby([c.SRC_ORIG_ITEM_NR])[c.BASELINE]
+                data_to_model.query("BASELINE > 0")
+                .groupby([c.SRC_ORIG_ITEM_NR])[c.BASELINE]
                 .size()
                 .reset_index()
                 .query(f"{c.BASELINE} < {min_data_points}")[c.SRC_ORIG_ITEM_NR]
@@ -54,6 +53,9 @@ class BaselineDemandModel(Pipeline):
             )
         else:
             ids_with_average = []
+
+        data_to_model[c.BASELINE] = data_to_model.groupby([c.SRC_ORIG_ITEM_NR])[c.BASELINE].ffill()
+        data_to_model = data_to_model.dropna()
 
         out, _ = run_neural_prophet_weekly(
             df=data_to_model,
@@ -107,6 +109,8 @@ class BaselineDemandModel(Pipeline):
         category_in_scope_baseline = df[c.CATEGORY_1].str.contains("|".join(self.CATEGORY_IN_SCOPE_BASELINE))
 
         include = df[c.CATEGORY_2] != "Artikel pauschal"  # not really items but rather gift cards, pant
+
+        df = df[df[c.PURCHASES] > 0]
 
         df[c.BASELINE_MODEL_IN_SCOPE] = (~is_promo) & category_in_scope_baseline & is_active & include
 
