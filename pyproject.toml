@@ -23,7 +23,6 @@ training = [
     "mlflow>=2.16.2",
     "neural_wrapper>=1.1.6",
     "neuralprophet>=0.9.0, <1.0.0",
-    "cmdstanpy>=1.2.4",
     "pymc>=5.21.1,<6.0.0",
 ]
 infrastructure = ["infrastructure_api>=4.1.1"]

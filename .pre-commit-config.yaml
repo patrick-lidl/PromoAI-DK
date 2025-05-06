@@ -2,9 +2,10 @@
 # See https://pre-commit.com/hooks.html for more hooks
 repos:
 - repo: https://github.com/pre-commit/pre-commit-hooks
-  rev: v4.6.0
+  rev: v5.0.0
   hooks:
   - id: trailing-whitespace
+    exclude: README.md
   - id: check-added-large-files
     exclude: assets/
   - id: check-merge-conflict
@@ -33,7 +34,6 @@ repos:
   rev: v1.10.0
   hooks:
   - id: mypy
-  additional_dependencies: [types-requests, pandas-stubs]
 # clears state of all notebooks
 - repo: https://github.com/roy-ht/pre-commit-jupyter
   rev: v1.2.1

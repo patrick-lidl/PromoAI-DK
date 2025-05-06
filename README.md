@@ -66,7 +66,7 @@ The yaml-files in azure-pipelines need to be adapted to your own workspace. Ther
 
 The docker repository for your workspace (in case it does not yet exist), has to be ordered via an NSR.
 
-After receiving access to your own docker repo you can build the necessary docker image (databricks runtime + STAN).
+After receiving access to your own docker repo you can build the necessary docker image (databricks runtime).
 
 Steps:
 1. prepare pipeline (ADO -> pipelines -> New Pipeline -> Azure Git Repo -> Your Repo -> Existing YAML file -> azure_pipelines/docker_build.yaml)
@@ -226,12 +226,8 @@ poetry config virtualenvs.create false  # since we already created the virtual e
 poetry install
 pre-commit install
 ```
-9. Install stan:
-```
-python -c "import cmdstanpy; cmdstanpy.install_cmdstan()"
-```
 
-10. Adjust the environment variables in .env example file provided in this repo (azure, snowflake, databricks, jfrog)
+9. Adjust the environment variables in .env example file provided in this repo (azure, snowflake, databricks, jfrog)
    - azure IDs, azure secret and snowflake credentials can be accessed from azure portal in the key vault
    - [jfrog](https://schwarzit.jfrog.io/ui/login/): ARTIFACTORY_USER is your windows/mac user and the ARTIFACTORY_API_KEY can you obtain as follows: "welcome, <user>" -> "edit profile "-> "Generate an Identity Token"
 

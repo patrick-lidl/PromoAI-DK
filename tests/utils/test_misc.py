@@ -1,18 +1,6 @@
 import pandas as pd
 
-from promoai.utils import (
-    full_union,
-    get_closest_value,
-    get_salary_week,
-    get_unique_list,
-    make_columns_in_order,
-)
-
-
-def test_get_unique_list():
-    """Purpose of test is to see that function runs and output is correct"""
-    ls = [1, 2, 2, 3]
-    assert get_unique_list(ls) == [1, 2, 3]
+from promoai.utils import full_union, get_salary_week
 
 
 def test_full_union():
@@ -44,17 +32,3 @@ def test_salary_week():
     out = get_salary_week(series)
 
     assert out.tolist() == [1, 1, 0, 0, 0, 0]
-
-
-def test_make_columns_in_order():
-    df = pd.DataFrame({"A": [1, 2, 3], "B": [4, 5, 6], "C": [7, 8, 9], "D": [10, 11, 12]})
-    column_order = ["C", "A", "E", "B"]
-    sorted_df = make_columns_in_order(df, column_order)
-
-    assert list(sorted_df.columns) == ["C", "A", "B", "D"]
-
-
-def test_get_closest_value():
-    assert get_closest_value([1.2, 2.3, 3.4, 4.5], 3.0) == 3.4
-    assert get_closest_value([1.2, 2.3, 3.4, 4.5], 2.0) == 2.3
-    assert get_closest_value([1.2, 2.3, 3.4, 4.5], 4.7) == 4.5

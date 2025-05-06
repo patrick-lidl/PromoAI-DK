@@ -1,5 +1,3 @@
-import logging
-from pathlib import Path
 from typing import Tuple, Union
 
 import numpy as np
@@ -30,11 +28,6 @@ class PromoModel:
         "overall_promo_price_elasticity": c.CATEGORY_2,
         "generic_elasticity": c.CATEGORY_2,
         "generic_intercept": c.CATEGORY_2,
-    }
-
-    STAN_PATH = {
-        ASSORTMENT: (Path(__file__).parent / "stan" / "promo_model.stan").__str__(),
-        IN_OUT: (Path(__file__).parent / "stan" / "promo_model_in_out.stan").__str__(),
     }
 
     DAYS_IN_YEAR = 365
@@ -85,55 +78,6 @@ class PromoModel:
         df[c.OBSERVATION] = df[c.SRC_ORIG_ITEM_NR] + "_" + df[c.DATE].astype(str)
         return df
 
-    def train_stan(self, input_df: DataFrame) -> Tuple[dict[str, dict[str, DataFrame]], dict[str, DataFrame]]:
-        from promoai.stan import (
-            create_output_data_stan,
-            create_rhat_table,
-            sample_stan_model,
-        )
-
-        output_by_category: dict[str, dict[str, DataFrame]] = {}
-        rhat_by_category: dict[str, DataFrame] = {}
-
-        indices_to_drop = self.get_category_indices_inout_to_drop(input_df)
-
-        for category in [ASSORTMENT, IN_OUT]:
-            df = input_df[input_df[c.CATEGORY_1] == category]
-
-            if df.empty:
-                continue
-
-            mapping_tables = self.create_all_mappings(df)
-            df = encode_data(df, mapping_tables)
-
-            if category == ASSORTMENT:
-                stan_input = self.get_stan_input_assortment(df, mapping_tables)
-            elif category == IN_OUT:
-                stan_input = self.get_stan_input_in_out(df, mapping_tables, output_by_category[ASSORTMENT])
-
-                if indices_to_drop:
-                    stan_input = self.drop_indices_inout(indices_to_drop, stan_input)
-
-            else:
-                raise NotImplementedError
-
-            stan_output = sample_stan_model(
-                stan_settings=self.stan_settings,
-                stan_file=self.STAN_PATH[category],
-                stan_input=stan_input,
-                force_compile=True,
-            )
-
-            output_by_category[category] = create_output_data_stan(
-                stan_output, self.DIMENSIONALITY_MAPPING, mapping_tables
-            )
-
-            rhat_by_category[category] = create_rhat_table(stan_output)
-
-            self.products_in_scope += list(df[c.SRC_ORIG_ITEM_NR].unique())
-
-        return output_by_category, rhat_by_category
-
     def train_pymc(self, input_df: DataFrame) -> Tuple[dict[str, dict[str, DataFrame]], dict[str, DataFrame]]:
         from promoai.pymc_model import (
             create_output_data_pymc,
@@ -155,7 +99,7 @@ class PromoModel:
             if df.empty:
                 continue
 
-            mapping_tables = self.create_all_mappings(df, index_base=0)
+            mapping_tables = self.create_all_mappings(df)
             # use mapping_table containing all categories, to not mix up indexing between ASSORTMENT and IN_OUT
             mapping_tables.update(mapping_table_category)
             df = encode_data(df, mapping_tables)
@@ -181,80 +125,6 @@ class PromoModel:
 
         return output_by_category, rhat_by_category
 
-    @staticmethod
-    def drop_indices_inout(indices_to_drop: list, stan_input: dict) -> dict:
-        """
-        This function is used to drop specific indices from the input data for the in_out stan model.
-
-        This is done for product categories that are exclusive to assortment and not within the inout data. If not
-        dropped, it would cause a dimensionality mismatch error in the stan model.
-
-        Parameters:
-        indices_to_drop (list of int): The indices to be dropped from the input data.
-        stan_input (dict): The input data for the Stan model. It should contain the following keys:
-            'OVERALL_PROMO_PRICE_ELASTICITY', 'GENERIC_ELASTICITY', 'GENERIC_INTERCEPT'.
-
-        Returns:
-        dict: The updated input data for the Stan model after dropping the specified indices.
-        """
-        cols_to_change = ["OVERALL_PROMO_PRICE_ELASTICITY", "GENERIC_ELASTICITY", "GENERIC_INTERCEPT"]
-        for col in cols_to_change:
-            new_list = [val for i, val in enumerate(stan_input[col]) if i not in indices_to_drop]
-            stan_input[col] = new_list
-        return stan_input
-
-    def get_category_indices_inout_to_drop(self, input_df: DataFrame) -> list[int]:
-        """
-        This function identifies and returns the indices of product categories that are present in 'ASSORTMENT' but not
-        in 'IN_OUT' in the promotion data.
-
-        If product categories (e.g., O&G) are in 'ASSORTMENT' but not in 'IN_OUT' promotions, an info is logged and
-        the indices are returned in a list. If there are product categories only in 'IN_OUT', a critical warning is
-        logged.
-
-        Parameters:
-        input_df (DataFrame): The input DataFrame containing the product categories and their assortment types.
-
-        Returns:
-        product_category_indices (List[int]): A list of indices of the product categories in 'IN_OUT' that are not
-        present in 'ASSORTMENT'.
-        """
-        df_assortment = input_df.loc[input_df[c.CATEGORY_1] == ASSORTMENT]
-        df_inout = input_df.loc[input_df[c.CATEGORY_1] == IN_OUT]
-
-        # find out which values of the column CATEGORY_2 only occur in df_inout and not in df_assortment and vice versa
-        assortment_product_categories = set(df_assortment[c.CATEGORY_2].unique())
-        inout_product_categories = set(df_inout[c.CATEGORY_2].unique())
-
-        unique_categories_to_inout = inout_product_categories - assortment_product_categories
-        unique_categories_to_assortment = assortment_product_categories - inout_product_categories
-
-        product_category_indices = []
-
-        def _get_index_by_product_category(input_df: DataFrame, category: str) -> int:
-            mapping_complete_df = self.create_all_mappings(input_df)[c.CATEGORY_2]
-            idx = mapping_complete_df[mapping_complete_df[c.CATEGORY_2] == category]["CATEGORY_2_ENCODED"].values[0] - 1
-            return idx
-
-        if len(unique_categories_to_inout) > 0:
-            # log a warning message
-            logging.critical(
-                f"There are product categories detected in {IN_OUT} that are not present in {ASSORTMENT}. Please make"
-                f"sure you have defined a mapping in config/pipelines/Promo.yml that defines a replacement category in"
-                f"assortment for each affected category in in_out."
-            )
-        if len(unique_categories_to_assortment) > 0:
-            logging.info(
-                f"There are product categories detected in {ASSORTMENT} that are not present in {IN_OUT}. Removing"
-                f"non-existing categories for in_out model..."
-            )
-            # find out which indices to drop
-            product_category_indices = [
-                _get_index_by_product_category(input_df, cat) for cat in unique_categories_to_assortment
-            ]
-
-        return product_category_indices
-
     def calculate_uplift_training(self, df: DataFrame) -> DataFrame:
         """Calculates the assortment for training data"""
 
@@ -269,31 +139,6 @@ class PromoModel:
         df[c.UPLIFT] = df[c.POTENTIAL_PURCHASES] / (df[c.BASELINE] * df[c.CURVE])
 
         return df
-
-    def get_stan_input_assortment(
-        self, df: DataFrame, mapping_tables: dict[str, DataFrame]
-    ) -> dict[str, Union[int, list, float, Series, DataFrame]]:
-        return {
-            **self.priors,
-            "PRODUCT_TO_PRODUCT_CATEGORY": list(
-                df.sort_values(get_encoded(c.SRC_ORIG_ITEM_NR)).drop_duplicates(subset=c.SRC_ORIG_ITEM_NR)[
-                    get_encoded(c.CATEGORY_2)
-                ]
-            ),
-            "NUMBER_OF_PRODUCT_CATEGORIES": df[c.CATEGORY_2].nunique(),
-            "LOG_UPLIFT": np.log(df[c.UPLIFT]),
-            "OBSERVATION_TO_PRODUCT": df[get_encoded(c.SRC_ORIG_ITEM_NR)],
-            "NUMBER_OF_OBSERVATIONS": len(df),
-            "NUMBER_OF_PRODUCTS": len(mapping_tables[c.SRC_ORIG_ITEM_NR]),
-            "LOG_PROMO_DEPTH": np.log(df[c.PROMO_DEPTH]),
-            "PSYCHOLOGICAL_THRESHOLDS": df[self.psychological_thresholds],  # type:ignore
-            "NUMBER_OF_THRESHOLDS": len(self.psychological_thresholds),
-            "NUMBER_OF_BINARY_FEATURES": len(self.binary_features),
-            "BINARY_FEATURES_MEAN": [self.prior_mean_by_feature[feature] for feature in self.binary_features],
-            "BINARY_FEATURES_SD": [self.prior_std_by_feature[feature] for feature in self.binary_features],
-            "BINARY_FEATURE_COVARIATES": df[self.binary_features].fillna(0).astype(int),
-            "WEIGHT": self.exponential_decay ** ((df[c.DATE].max() - df[c.DATE]).dt.days / self.DAYS_IN_YEAR),
-        }
 
     def get_pymc_input_assortment(
         self,
@@ -321,49 +166,6 @@ class PromoModel:
             .sort_values(get_encoded(c.CATEGORY_2))[c.CATEGORY_2]
             .unique(),
         }
-
-    def get_stan_input_in_out(
-        self, df: DataFrame, mapping_tables: dict[str, DataFrame], output_by_parameter_assortment
-    ) -> dict[str, Union[int, list, float, Series, DataFrame]]:
-        # simplified products are in/out with just one observation, which means that it is impossible to estimate
-        # an uplift, and are handled differently
-
-        def _get_value(parameter: str) -> Union[list, float]:
-            """
-            Handles multivariate vs univariate case of parameter
-            """
-            df: DataFrame = output_by_parameter_assortment[parameter]
-            index_columns = [column for column in df.columns if column not in [c.DRAWS, c.VALUE]]
-            if len(index_columns) == 0:
-                return df["VALUE"].median()
-            if len(index_columns) == 1:
-                return df.sort_values(index_columns[0]).groupby(index_columns)["VALUE"].median().tolist()
-            else:
-                raise NotImplementedError
-
-        return (
-            self.get_stan_input_assortment(df, mapping_tables)
-            | {
-                # mean divided by 5 to get it on a reason scale
-                "INTERCEPT_MEAN": np.log(df.groupby(c.SRC_ORIG_ITEM_NR)[c.UPLIFT].mean() / 5),
-                "IS_SIMPLIFIED": (
-                    df.groupby([get_encoded(c.SRC_ORIG_ITEM_NR)])[c.OBSERVATION].size().sort_index() == 1
-                ).astype(float),
-            }
-            | {
-                parameter.upper(): _get_value(parameter)
-                for parameter in [
-                    "overall_promo_price_elasticity",
-                    "promo_price_sigma",
-                    "non_linearity",
-                    "sigma",
-                    "generic_elasticity",
-                    "generic_intercept",
-                    "thresholds_parameters",
-                    "binary_features",
-                ]
-            }
-        )
 
     def get_pymc_input_in_out(
         self,
@@ -415,10 +217,10 @@ class PromoModel:
 
         return df
 
-    def create_defined_mappings(self, df: DataFrame, columns: list[str], index_base: int = 1) -> dict[str, DataFrame]:
+    def create_defined_mappings(self, df: DataFrame, columns: list[str], index_base: int = 0) -> dict[str, DataFrame]:
         return {column: create_mapping(column, df_to_encode=df, index_base=index_base) for column in columns}
 
-    def create_all_mappings(self, df: DataFrame, index_base: int = 1) -> dict[str, DataFrame]:
+    def create_all_mappings(self, df: DataFrame, index_base: int = 0) -> dict[str, DataFrame]:
         """Creates all the mapping tables
 
         index_base is used as STAN uses one-based indexing, while python uses zero-based indexing

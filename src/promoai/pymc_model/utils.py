@@ -22,6 +22,10 @@ def sample_pymc_model(
     log_error_metrics: bool = True,
 ) -> az.InferenceData:
     """Select the correct model and apply mcmc sampling."""
+
+    model_input: InputModelAssortment | InputModelInout
+    model: ModelAssortment | ModelInout
+
     if category == ASSORTMENT:
         model_input = InputModelAssortment(pymc_input=pymc_input, model_settings=model_settings)
         model = ModelAssortment(model_input=model_input)

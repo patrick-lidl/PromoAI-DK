@@ -19,7 +19,7 @@ def test_create_mapping():
         ],
     )
 
-    mapping_table = create_mapping(COLUMN, df)
+    mapping_table = create_mapping(COLUMN, df, 1)
 
     correct_out_data = pd.DataFrame(
         columns=[COLUMN, get_encoded(COLUMN)],
@@ -49,7 +49,7 @@ def test_encode_data():
         ],
     )
 
-    mapping_table = create_mapping(COLUMN, df)
+    mapping_table = create_mapping(COLUMN, df, 1)
 
     mapping_tables = {"A": mapping_table}
 

@@ -1,22 +1,10 @@
-import datetime
 import logging
-import os
-from typing import Any
 
 import pandas as pd
-from pandas.core.api import DataFrame, Series, Timestamp
+from pandas.core.api import DataFrame, Series
 
 import promoai.columns as c
-from promoai.constants import (
-    DAYS_OF_WEEK,
-    ISO_WEEK,
-    ISO_YEAR,
-    ISO_YEAR_WEEK_WEEK_INDICATION,
-)
-
-
-def get_unique_list(ls: list[Any]) -> list[Any]:
-    return list(set(ls))
+from promoai.constants import ISO_WEEK, ISO_YEAR, ISO_YEAR_WEEK_WEEK_INDICATION
 
 
 def full_union(*dfs: DataFrame) -> DataFrame:
@@ -25,6 +13,18 @@ def full_union(*dfs: DataFrame) -> DataFrame:
     for df in dfs[1:]:
         out = out.assign(**{_KEY: 1}).merge(df.assign(**{_KEY: 1}), on=_KEY).drop(columns=_KEY)
     return out
+
+
+def change_day_to_monday(series: Series) -> Series:
+    return pd.to_datetime(series.dt.strftime("%G%V") + "1", format="%G%V%w")
+
+
+def get_salary_week(date: Series, salary_day: int = 25) -> Series:
+    days = date.dt.day
+    cond1 = days <= salary_day
+    cond2 = (days + 6) >= salary_day
+
+    return (cond1 & cond2).astype(int)
 
 
 def create_shell(
@@ -58,76 +58,6 @@ def create_year_week_from_date(
     return df.drop(columns=[c.WEEK, c.YEAR, c.YEAR_WEEK], errors="ignore").merge(small, on=c.DATE, validate="m:1")
 
 
-def change_day_to_monday(series: Series) -> Series:
-    return pd.to_datetime(series.dt.strftime("%G%V") + "1", format="%G%V%w")
-
-
-def get_salary_week(date: Series, salary_day: int = 25) -> Series:
-    days = date.dt.day
-    cond1 = days <= salary_day
-    cond2 = (days + 6) >= salary_day
-
-    return (cond1 & cond2).astype(int)
-
-
-def get_child_subsidy_week(date: Series) -> Series:
-    days = date.dt.day
-    cond1 = days <= 20
-    cond2 = (days + 6) >= 20
-
-    return (cond1 & cond2).astype(int)
-
-
-def get_monday_last_week():
-    last_week = pd.Series(datetime.datetime.today() - datetime.timedelta(days=len(DAYS_OF_WEEK)))
-    monday_last_week = change_day_to_monday(last_week).iloc[0]
-    return monday_last_week
-
-
-def get_train_date() -> Timestamp:
-    if "TRAIN_DATE" in os.environ:
-        return pd.to_datetime(os.environ[c.TRAIN_DATE])
-
-    return get_monday_last_week()
-
-
-def convert_year_week_to_date(date_dropdown: str) -> pd.Timestamp:
-    """
-    Converts a year-week string to a Pandas Timestamp object representing the first day of the corresponding week.
-
-    Args:
-        date_dropdown: A string in the format 'YYYY-WW', where 'YYYY' is the year and 'WW' is the week number.
-
-    Returns:
-        A Pandas Timestamp object representing the first day of the week corresponding to the input year-week string.
-    """
-    return pd.to_datetime(date_dropdown + "1", format="%G-%V%w")
-
-
-def get_closest_value(ls: list[float], value: float) -> float:
-    """Returns the closest value to value from ls"""
-
-    closest_value = ls[0]
-    for num in ls:
-        if abs(num - value) < abs(closest_value - value):
-            closest_value = num
-    return closest_value
-
-
-def make_columns_in_order(df: DataFrame, column_order: list[str]) -> DataFrame:
-    """Makes the columns in order according to column order but allows for missing and extra columns"""
-    existing_columns = [column for column in column_order if column in df.columns]
-    non_existing_columns = [column for column in df.columns if column not in existing_columns]
-    return df[existing_columns + non_existing_columns]
-
-
-def make_weekly(df: DataFrame, id_variables: list[str], value_variables: list[str]) -> DataFrame:
-    df_weekly = df.copy()
-    df_weekly[c.DATE] = change_day_to_monday(df_weekly[c.DATE])
-    df_weekly = df_weekly.groupby([c.DATE] + id_variables)[value_variables].sum().reset_index()
-    return df_weekly
-
-
 def cast_to_efficient_dtypes(df: DataFrame, cast_string_to_category=False) -> DataFrame:
     """
     Cast columns from the default dtypes to the most memory efficient dtypes possible.
@@ -151,7 +81,7 @@ def cast_to_efficient_dtypes(df: DataFrame, cast_string_to_category=False) -> Da
     return df
 
 
-def create_mapping(column: str, df_to_encode: DataFrame, index_base: int = 1) -> DataFrame:
+def create_mapping(column: str, df_to_encode: DataFrame, index_base: int = 0) -> DataFrame:
     """Create a mapping table for one column
 
     Takes all unique value in column and assign them a range like 1, 2, 3
@@ -202,17 +132,3 @@ def encode_data(data: DataFrame, mapping_tables: dict[str, DataFrame]) -> DataFr
 def get_encoded(name: str) -> str:
     """Creates name for encoded"""
     return "_".join([name, c.ENCODED])
-
-
-def get_decoded(name: str) -> str:
-    return name.replace(f"{c.ENCODED}_", "")
-
-
-def get_first(name: str) -> str:
-    """Creates name for first version of a column"""
-    return name + "_1"
-
-
-def get_second(name: str) -> str:
-    """Creates name for second version of a column"""
-    return name + "_2"

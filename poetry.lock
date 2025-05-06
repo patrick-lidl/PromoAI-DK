@@ -720,35 +720,6 @@ url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
 reference = "jfrog"
 
 [[package]]
-name = "cmdstanpy"
-version = "1.2.5"
-description = "Python interface to CmdStan"
-optional = true
-python-versions = ">=3.8"
-groups = ["main"]
-markers = "extra == \"training\""
-files = [
-    {file = "cmdstanpy-1.2.5-py3-none-any.whl", hash = "sha256:90ae8781d80efbc62962b91974deb6033ee2f0696324eacde7188d837c36c47c"},
-    {file = "cmdstanpy-1.2.5.tar.gz", hash = "sha256:53314e934ac63d894affb36263ac062b1e0e483c368a7b691087726803917b3b"},
-]
-
-[package.dependencies]
-numpy = ">=1.21"
-pandas = "*"
-stanio = ">=0.4.0,<2.0.0"
-tqdm = "*"
-
-[package.extras]
-all = ["xarray"]
-docs = ["ipykernel", "ipython", "ipywidgets", "matplotlib", "nbsphinx", "pydata-sphinx-theme (<0.9)", "sphinx (>5,<6)", "sphinx-copybutton", "xarray"]
-test = ["flake8", "mypy", "pylint", "pytest", "pytest-cov", "pytest-order", "xarray"]
-
-[package.source]
-type = "legacy"
-url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
-reference = "jfrog"
-
-[[package]]
 name = "colorama"
 version = "0.4.6"
 description = "Cross-platform colored terminal text."
@@ -5710,31 +5681,6 @@ url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
 reference = "jfrog"
 
 [[package]]
-name = "stanio"
-version = "0.5.1"
-description = "Utilities for preparing Stan inputs and processing Stan outputs"
-optional = true
-python-versions = ">=3.8"
-groups = ["main"]
-markers = "extra == \"training\""
-files = [
-    {file = "stanio-0.5.1-py3-none-any.whl", hash = "sha256:99ad590daa5834681245c2b651716ec2e06223853661ada21430c621521c849f"},
-    {file = "stanio-0.5.1.tar.gz", hash = "sha256:348d52f947dec431e118f4b601c4c5296929b86401d4d4dd5aa9373b0d4ae4ac"},
-]
-
-[package.dependencies]
-numpy = "*"
-
-[package.extras]
-test = ["pandas", "pytest", "pytest-cov"]
-ujson = ["ujson (>=5.5.0)"]
-
-[package.source]
-type = "legacy"
-url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
-reference = "jfrog"
-
-[[package]]
 name = "sympy"
 version = "1.13.1"
 description = "Computer algebra system (CAS) in Python"
@@ -6597,9 +6543,9 @@ reference = "jfrog"
 
 [extras]
 infrastructure = ["infrastructure_api"]
-training = ["cmdstanpy", "mlflow", "neural_wrapper", "neuralprophet", "pymc"]
+training = ["mlflow", "neural_wrapper", "neuralprophet", "pymc"]
 
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.10, <=3.12"
-content-hash = "a7176bf5572f20738950c36c406a9f3c9d72916edb83eb5ef730957e5d330f96"
+content-hash = "b6870134719cb5cc4158a6288f6dee0b505d9304a9f294a52442ef683c134dbc"
