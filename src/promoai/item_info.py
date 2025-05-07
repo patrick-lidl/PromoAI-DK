@@ -57,7 +57,6 @@ class ItemInfo(Pipeline):
 
         active = (
             df.sort_values([c.DAT_REC_START])
-            .query(f"{c.DAT_REC_START} <= '{pd.to_datetime(self.data_manager.train_date)}'")
             .groupby(c.SRC_ORIG_ITEM_NR, as_index=False)
             .tail(1)
             .merge(
