@@ -27,7 +27,7 @@ class ProcessApt(Pipeline):
 
     @staticmethod
     def add_item_info(df: DataFrame, item_info: DataFrame) -> DataFrame:
-        df = df.drop(columns=[c.PRICE]).merge(
+        df = df.merge(
             item_info[
                 [
                     c.SRC_ORIG_ITEM_NR,
