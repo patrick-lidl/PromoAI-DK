@@ -5,7 +5,7 @@ authors = [
     { name = "Ingo Rues", email = "<ingo.rues@lidl.com>" },
 ]
 name = "promoai"
-version = "4.2.3"
+version = "4.2.5"
 description = ""
 license = "Proprietary"
 requires-python = ">=3.10, <=3.12"
