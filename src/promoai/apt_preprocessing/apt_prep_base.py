@@ -43,6 +43,7 @@ COLUMNS_OF_INTEREST = {
     "promotionItem_figures_periodFigures_plannedPriceReduction_lPlus": "LP billiger %",  # has weird entries
     "promotionItem_caseSize": "ITEM_BY_PACKAGE",
     "promotionItem_item_promotionDomain_shortDescription": "promotion_domain",
+    "promotionItem_salesAmountTotal": "CAMPAIGN_AMOUNT_NEW",
 }
 
 DEFAULT_COLUMNS_TO_KEEP = [
@@ -270,6 +271,8 @@ class AptPreProcessorBase:
         df = df.sort_values(by=["DATE", "SRC_ORIG_ITEM_NR", "CAMPAIGN_AMOUNT"]).drop_duplicates(
             subset=["DATE", "SRC_ORIG_ITEM_NR"], keep="last"
         )
+
+        df["CAMPAIGN_AMOUNT"] = df["CAMPAIGN_AMOUNT_NEW"].fillna(df["CAMPAIGN_AMOUNT"]).astype(float)
 
         return df[self.columns_to_keep + list(self.binary_feature_conditions.keys())].reset_index(drop=True)
 
