@@ -53,6 +53,7 @@ stan_settings:
   settings:
     iter_warmup: 250
     iter_sampling: 250
+    target_accept: 0.95
     max_treedepth: 12
     refresh: 1
 constants:
@@ -74,6 +75,7 @@ required_kollis_in_ad:
   BEMERKUNG_WG_1: 67
   BEMERKUNG_WG_2: 71
   BEMERKUNG_WG_3: 67
-category_to_pool_with_other_category: {}
+category_to_pool_with_other_category:
+  {}
   # example:
   # Frischfisch: Geflügel/Fleisch

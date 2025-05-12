@@ -1,11 +1,9 @@
-from typing import Tuple, Union
-
 import numpy as np
 import pandas as pd
 from pandas.core.api import DataFrame, Series
 
 import promoai.columns as c
-from promoai.constants import ASSORTMENT, IN_OUT
+from promoai.constants import ASSORTMENT, IN_OUT, LIDL_PLUS
 from promoai.predict import predict
 from promoai.utils import create_mapping, encode_data, full_union, get_encoded
 
@@ -28,6 +26,8 @@ class PromoModel:
         "overall_promo_price_elasticity": c.CATEGORY_2,
         "generic_elasticity": c.CATEGORY_2,
         "generic_intercept": c.CATEGORY_2,
+        "lp_generic_elasticity": c.CATEGORY_2,
+        "lp_generic_intercept": c.CATEGORY_2,
     }
 
     DAYS_IN_YEAR = 365
@@ -78,7 +78,7 @@ class PromoModel:
         df[c.OBSERVATION] = df[c.SRC_ORIG_ITEM_NR] + "_" + df[c.DATE].astype(str)
         return df
 
-    def train_pymc(self, input_df: DataFrame) -> Tuple[dict[str, dict[str, DataFrame]], dict[str, DataFrame]]:
+    def train_pymc(self, input_df: DataFrame) -> tuple[dict[str, dict[str, DataFrame]], dict[str, DataFrame]]:
         from promoai.pymc_model import (
             create_output_data_pymc,
             create_rhat_table_pymc,
@@ -144,7 +144,7 @@ class PromoModel:
         self,
         df: DataFrame,
         mapping_tables: dict[str, DataFrame],
-    ) -> dict[str, Union[int, list, float, Series, DataFrame]]:
+    ) -> dict[str, int | list | float | np.ndarray | Series | DataFrame]:
         return {
             **self.priors,
             "PRODUCT_TO_PRODUCT_CATEGORY": df.sort_values(get_encoded(c.SRC_ORIG_ITEM_NR)).drop_duplicates(
@@ -153,6 +153,7 @@ class PromoModel:
             "LOG_UPLIFT": np.log(df[c.UPLIFT]),
             "OBSERVATION_TO_PRODUCT": df[get_encoded(c.SRC_ORIG_ITEM_NR)],
             "LOG_PROMO_DEPTH": np.log(df[c.PROMO_DEPTH]),
+            "LP_PROMOTION": (df[c.CAMPAIGN_TYPE] == LIDL_PLUS).to_numpy().astype(int),
             "PSYCHOLOGICAL_THRESHOLDS": df[self.psychological_thresholds],  # type:ignore
             "BINARY_FEATURES_MEAN": [self.prior_mean_by_feature[feature] for feature in self.binary_features],
             "BINARY_FEATURES_SD": [self.prior_std_by_feature[feature] for feature in self.binary_features],
@@ -172,11 +173,11 @@ class PromoModel:
         df: DataFrame,
         mapping_tables: dict[str, DataFrame],
         output_by_parameter_assortment,
-    ) -> dict[str, Union[int, list, float, Series, DataFrame]]:
+    ) -> dict[str, int | list | float | np.ndarray | Series | DataFrame]:
         # simplified products are in/out with just one observation, which means that it is impossible to estimate
         # an uplift, and are handled differently
 
-        def _get_value(parameter: str) -> Union[Series, float]:
+        def _get_value(parameter: str) -> np.ndarray | float:
             """
             Handles multivariate vs univariate case of parameter
             """
@@ -185,7 +186,7 @@ class PromoModel:
             if len(index_columns) == 0:
                 return df["VALUE"].median()
             if len(index_columns) == 1:
-                return df.sort_values(index_columns[0]).groupby(index_columns)["VALUE"].median()
+                return df.sort_values(index_columns[0]).groupby(index_columns)["VALUE"].median().to_numpy()
             else:
                 raise NotImplementedError
 
@@ -193,18 +194,28 @@ class PromoModel:
             self.get_pymc_input_assortment(df=df, mapping_tables=mapping_tables)
             | {
                 # mean divided by 5 to get it on a reason scale
-                "INTERCEPT_MEAN": np.log(df.groupby(c.SRC_ORIG_ITEM_NR)[c.UPLIFT].mean() / 5),
-                "IS_SIMPLIFIED": df.groupby([get_encoded(c.SRC_ORIG_ITEM_NR)])[c.OBSERVATION].size().sort_index() == 1,
+                "INTERCEPT_MEAN": np.log(df.groupby(c.SRC_ORIG_ITEM_NR)[c.UPLIFT].mean().to_numpy() / 5),
+                "IS_SIMPLIFIED": df.groupby([get_encoded(c.SRC_ORIG_ITEM_NR)])[c.OBSERVATION]
+                .size()
+                .sort_index()
+                .to_numpy()
+                == 1,
             }
             | {
                 parameter.upper(): _get_value(parameter)
                 for parameter in [
                     "overall_promo_price_elasticity",
                     "promo_price_sigma",
+                    "lp_overall_promo_price_elasticity",
+                    "lp_promo_price_sigma",
+                    "lp_overall_promo_price_elasticity_intercept",
+                    "lp_promo_price_sigma_intercept",
                     "non_linearity",
                     "sigma",
                     "generic_elasticity",
                     "generic_intercept",
+                    "lp_generic_elasticity",
+                    "lp_generic_intercept",
                     "thresholds_parameters",
                     "binary_features",
                 ]
@@ -246,7 +257,8 @@ class PromoModel:
 
     def create_possible_prices(self, default_price, min_promo=0, max_promo=0.5, max_number_of_promo_steps=50):
         discounts = pd.DataFrame(
-            data=np.linspace(min_promo, max_promo, max_number_of_promo_steps), columns=[c.PROMO_DEPTH]
+            data=np.linspace(min_promo, max_promo, max_number_of_promo_steps),
+            columns=[c.PROMO_DEPTH],
         )
 
         data = full_union(default_price, discounts)
@@ -264,7 +276,13 @@ class PromoModel:
         output_by_parameter = {
             parameter: (
                 pd.concat([data, output_by_parameter_by_category[IN_OUT][parameter]])
-                if parameter in ["product_promo_elasticity", "product_promo_elasticity_intercept"]
+                if parameter
+                in [
+                    "product_promo_elasticity",
+                    "lp_product_promo_elasticity_deflection",
+                    "product_promo_elasticity_intercept",
+                    "lp_product_promo_elasticity_intercept_deflection",
+                ]
                 else data
             )
             for parameter, data in output_by_parameter_by_category[ASSORTMENT].items()
@@ -273,7 +291,11 @@ class PromoModel:
         self.thresholds_parameters = (
             output_by_parameter["thresholds_parameters"][[c.VALUE, c.DRAWS, c.PSYCHOLOGICAL_THRESHOLD]]
             .rename(columns={c.VALUE: c.PSYCHOLOGICAL_THRESHOLD_VALUE})
-            .pivot(index=c.DRAWS, columns=c.PSYCHOLOGICAL_THRESHOLD, values=c.PSYCHOLOGICAL_THRESHOLD_VALUE)
+            .pivot(
+                index=c.DRAWS,
+                columns=c.PSYCHOLOGICAL_THRESHOLD,
+                values=c.PSYCHOLOGICAL_THRESHOLD_VALUE,
+            )
             .reset_index()
         )
 
@@ -284,31 +306,54 @@ class PromoModel:
         self.binary_feature_parameters = self.binary_feature_parameters.reset_index()
 
         self.product_promo_elasticity = output_by_parameter["product_promo_elasticity"].copy()
+        self.lp_product_promo_elasticity_deflection = output_by_parameter[
+            "lp_product_promo_elasticity_deflection"
+        ].copy()
+        self.lp_product_promo_elasticity_intercept_deflection = output_by_parameter[
+            "lp_product_promo_elasticity_intercept_deflection"
+        ].copy()
         self.generic_elasticity = output_by_parameter["generic_elasticity"].copy()
         self.product_promo_elasticity_intercept = output_by_parameter["product_promo_elasticity_intercept"].copy()
         self.generic_intercept = output_by_parameter["generic_intercept"].copy()
+
+        self.lp_generic_elasticity = output_by_parameter["lp_generic_elasticity"].copy()
+        self.lp_generic_intercept = output_by_parameter["lp_generic_intercept"].copy()
 
         # instead of saving whole dataframe we just save a value since it should be uncorrelated with each product
         self.non_linearity = pd.DataFrame([output_by_parameter["non_linearity"]["VALUE"].median()])
 
         uncertainty_by_item = self.product_promo_elasticity.groupby(c.SRC_ORIG_ITEM_NR)["VALUE"].std().reset_index()
         uncertainty_by_item["UNCERTAINITY"] = np.where(
-            uncertainty_by_item[c.VALUE] > 1.4, "High", np.where(uncertainty_by_item[c.VALUE] > 0.7, "Medium", "Low")
+            uncertainty_by_item[c.VALUE] > 1.4,
+            "High",
+            np.where(uncertainty_by_item[c.VALUE] > 0.7, "Medium", "Low"),
         )
         self.uncertainty_by_item = uncertainty_by_item.set_index(c.SRC_ORIG_ITEM_NR)["UNCERTAINITY"].to_dict()
 
     def predict(
-        self, df: DataFrame, predict_quantiles: bool = False, lower_interval: float = 0.1, upper_interval: float = 0.9
+        self,
+        df: DataFrame,
+        predict_quantiles: bool = False,
+        lower_interval: float = 0.1,
+        upper_interval: float = 0.9,
     ) -> DataFrame:
+        """As of version 5.0.0 LIDL plus promotions are part of the model.
+        Therefore the column c.CAMPAIGN_TYPE is required to be specicied in the input df.
+        Column values for LP / Normal promotions are defined in the constants file (NORMAL, LIDL_PLUS).
+        """
         return predict(
             df=df,
             predict_quantiles=predict_quantiles,
             lower_interval=lower_interval,
             upper_interval=upper_interval,
             product_promo_elasticity=self.product_promo_elasticity,
+            lp_product_promo_elasticity_deflection=self.lp_product_promo_elasticity_deflection,
+            lp_product_promo_elasticity_intercept_deflection=self.lp_product_promo_elasticity_intercept_deflection,
             generic_elasticity=self.generic_elasticity,
             product_promo_elasticity_intercept=self.product_promo_elasticity_intercept,
             generic_intercept=self.generic_intercept,
+            lp_generic_intercept=self.lp_generic_intercept,
+            lp_generic_elasticity=self.lp_generic_elasticity,
             binary_feature_parameters=self.binary_feature_parameters,
             thresholds_parameters=self.thresholds_parameters,
             baseline_demand=self.baseline_demand,

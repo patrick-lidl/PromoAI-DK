@@ -3,7 +3,7 @@ from infrastructure_api import Pipeline
 from pandas.core.api import DataFrame
 
 import promoai.columns as c
-from promoai.constants import ASSORTMENT, GENERAL_LIDL_PLUS_COUPONS, IN_OUT, LIDL_PLUS, SEASON
+from promoai.constants import ASSORTMENT, GENERAL_LIDL_PLUS_COUPONS, IN_OUT, LIDL_PLUS, NORMAL, SEASON
 from promoai.utils import change_day_to_monday, create_year_week_from_date, full_union, get_salary_week
 
 
@@ -17,6 +17,7 @@ class Preprocessing(Pipeline):
         item_info: DataFrame,
         price_index: DataFrame,
         lidl_plus_data: DataFrame,
+        lidl_plus_customer_share: DataFrame,
         promo_potential_purchases: DataFrame,
     ) -> dict[str, DataFrame]:
         """Filters data, apply item scope (based on filters) and aggregates to weekly level.
@@ -36,11 +37,65 @@ class Preprocessing(Pipeline):
 
         purchases_prices_promo, non_promo_price_in_out = self.create_non_promo_price_in_out(df, price_index)
 
+        purchases_prices_promo = self.correct_historical_lp_promos(purchases_prices_promo, lidl_plus_customer_share)
+
         return {
             "preprocessed_data": df,
             "purchases_prices_promo": purchases_prices_promo,
             "non_promo_price_in_out": non_promo_price_in_out,
         }
+
+    def correct_historical_lp_promos(
+        self, purchases_prices_promo: DataFrame, lidl_plus_customer_share: DataFrame
+    ) -> DataFrame:
+        """Correct LIDL PLUS promotions for rising user level.
+
+        Over the past, LIDL PLUS has rising level of users. Therefore when using past data, the model will be biased downwards.
+        Correct for this here.
+
+        Create a correction factor, by dividing the latest median of a moving median. Correct the potential purchases of
+        LP promotions (later used to calculate promotion uplift) by the correction factor.
+        """
+
+        _WINDOW = 4
+        _ROLLING_LP_CUSTOMER_SHARE = "ROLLING_LP_CUSTOMER_SHARE"
+        _LP_CORRECTION_FACTOR = "LP_GROWTH_CORRECTION_FACTOR"
+
+        if purchases_prices_promo.query(f"{c.CAMPAIGN_TYPE} == '{LIDL_PLUS}'").empty or lidl_plus_customer_share.empty:
+            return purchases_prices_promo
+
+        # Calculate the rolling LP customer share and backfill missing values
+        lidl_plus_customer_share = lidl_plus_customer_share.sort_values(["YEAR", "WEEK"])
+        lidl_plus_customer_share[_ROLLING_LP_CUSTOMER_SHARE] = (
+            lidl_plus_customer_share[c.LP_CUSTOMER_SHARE].rolling(window=_WINDOW).median().bfill()
+        )
+
+        # Calculate the LP correction factor and fill missing values with 1
+        lidl_plus_customer_share[_LP_CORRECTION_FACTOR] = (
+            lidl_plus_customer_share[_ROLLING_LP_CUSTOMER_SHARE].iloc[-1]
+            / lidl_plus_customer_share[c.LP_CUSTOMER_SHARE]
+        ).fillna(1)
+
+        # Merge the correction factor into the purchases_prices_promo DataFrame
+        df_lp_correction_factor = lidl_plus_customer_share[[c.YEAR, c.WEEK, _LP_CORRECTION_FACTOR]]
+        merged_df = purchases_prices_promo.merge(
+            df_lp_correction_factor,
+            on=[c.YEAR, c.WEEK],
+            validate="m:1",
+            how="left",
+        )
+
+        # Apply the correction factor to potential purchases
+        merged_df[c.POTENTIAL_PURCHASES] = np.where(
+            (merged_df[c.CAMPAIGN_TYPE] == LIDL_PLUS) & ~merged_df[_LP_CORRECTION_FACTOR].isna(),
+            merged_df[c.POTENTIAL_PURCHASES] * merged_df[_LP_CORRECTION_FACTOR],
+            merged_df[c.POTENTIAL_PURCHASES],
+        )
+
+        # Drop the correction factor column
+        merged_df = merged_df.drop(columns=[_LP_CORRECTION_FACTOR])
+
+        return merged_df
 
     def join_item_info(self, df: DataFrame, item_info: DataFrame) -> DataFrame:
         """Apply item scope by joining with"""
@@ -232,7 +287,8 @@ class Preprocessing(Pipeline):
         Adds a flag to df indicating whether the promo is in scope or not.
         """
         is_active = df[c.ACTIVE_FLAG]
-        is_standard_promo = df[c.CAMPAIGN_TYPE] == "NORMAL"
+        is_standard_promo = df[c.CAMPAIGN_TYPE] == NORMAL
+        is_lp_promo = df[c.CAMPAIGN_TYPE] == LIDL_PLUS
         in_ad = df[c.IN_AD]
         has_promo_purchases = df[c.PURCHASES_PROMO] > 0
         reasonable_potential = ~(df[c.POTENTIAL_PURCHASES] / df[c.PURCHASES_PROMO] > 3)
@@ -246,7 +302,7 @@ class Preprocessing(Pipeline):
         is_assortment = df[c.TYPE] == ASSORTMENT
 
         df[c.PROMO_MODEL_IN_SCOPE] = (
-            is_standard_promo
+            (is_standard_promo | is_lp_promo)
             & in_ad
             & category_in_scope
             & is_active

@@ -35,6 +35,7 @@ class MappingTablesModelAssortment:
 class VariablesModelAssortment:
     log_uplift: np.ndarray
     log_promo_depth: np.ndarray
+    lp_promotion: np.ndarray
     psychological_thresholds: pd.DataFrame
     binary_feature_covariates: pd.DataFrame
     weight: np.ndarray
@@ -46,6 +47,7 @@ class SamplerConfigsModel:
     tune: int
     progressbar: bool | str
     return_inferencedata: bool
+    target_accept: float
     nuts_sampler_kwargs: dict[str, Any]
 
 
@@ -53,6 +55,10 @@ class SamplerConfigsModel:
 class PriorsModelInout:
     overall_promo_price_elasticity: np.ndarray
     promo_price_sigma: float
+    lp_overall_promo_price_elasticity: np.ndarray
+    lp_promo_price_sigma: float
+    lp_overall_promo_price_elasticity_intercept: np.ndarray
+    lp_promo_price_sigma_intercept: float
     intercept_mean: np.ndarray
     sigma: float
 
@@ -60,6 +66,7 @@ class PriorsModelInout:
 @dataclass
 class ParametersModelInout:
     generic_elasticity: np.ndarray
+    lp_generic_elasticity: np.ndarray
     thresholds_parameters: np.ndarray
     non_linearity: float
     binary_features: np.ndarray
@@ -70,6 +77,7 @@ class VariablesModelInout:
     psychological_thresholds: pd.DataFrame
     binary_feature_covariates: pd.DataFrame
     log_promo_depth: np.ndarray
+    lp_promotion: np.ndarray
     is_simplified: np.ndarray
     log_uplift: np.ndarray
     weight: np.ndarray

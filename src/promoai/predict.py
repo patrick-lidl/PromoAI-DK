@@ -1,8 +1,11 @@
+from functools import reduce
+
 import numpy as np
 import pandas as pd
 from pandas.core.api import DataFrame
 
 import promoai.columns as c
+from promoai.constants import LIDL_PLUS
 from promoai.utils import full_union, get_salary_week
 
 
@@ -45,9 +48,13 @@ def cap_prediction_by_campaign_amount(df: DataFrame) -> DataFrame:
 def predict(
     df: DataFrame,
     product_promo_elasticity: DataFrame,
+    lp_product_promo_elasticity_deflection: DataFrame,
+    lp_product_promo_elasticity_intercept_deflection: DataFrame,
     generic_elasticity: DataFrame,
     product_promo_elasticity_intercept: DataFrame,
     generic_intercept: DataFrame,
+    lp_generic_intercept: DataFrame,
+    lp_generic_elasticity: DataFrame,
     binary_feature_parameters: DataFrame,
     thresholds_parameters: DataFrame,
     baseline_demand: DataFrame,
@@ -68,12 +75,21 @@ def predict(
     ]
 
     def create_elasticity_intercept(df: DataFrame) -> DataFrame:
+        def _merge_elasticities(dfs: list[DataFrame], **merge_kwargs) -> DataFrame:
+            if not dfs:
+                raise ValueError("The list of DataFrames is empty.")
+            return reduce(lambda left, right: left.merge(right, **merge_kwargs), dfs)
+
         if df[c.SRC_ORIG_ITEM_NR].nunique() == 1:
             item = df[c.SRC_ORIG_ITEM_NR].iloc[0]
             product_category = df[c.CATEGORY_2].iloc[0]
             if item in product_promo_elasticity[c.SRC_ORIG_ITEM_NR].unique():
                 elasticity = product_promo_elasticity.query(f"{c.SRC_ORIG_ITEM_NR} == '{item}'")
                 intercept = product_promo_elasticity_intercept.query(f"{c.SRC_ORIG_ITEM_NR} == '{item}'")
+                lp_elasticity = lp_product_promo_elasticity_deflection.query(f"{c.SRC_ORIG_ITEM_NR} == '{item}'")
+                lp_intercept = lp_product_promo_elasticity_intercept_deflection.query(
+                    f"{c.SRC_ORIG_ITEM_NR} == '{item}'"
+                )
             else:
                 elasticity = generic_elasticity.query(f"{c.CATEGORY_2} == '{product_category}'").assign(
                     **{c.SRC_ORIG_ITEM_NR: item}
@@ -81,15 +97,36 @@ def predict(
                 intercept = generic_intercept.query(f"{c.CATEGORY_2} == '{product_category}'").assign(
                     **{c.SRC_ORIG_ITEM_NR: item}
                 )
+                lp_elasticity = lp_generic_elasticity.query(f"{c.CATEGORY_2} == '{product_category}'").assign(
+                    **{c.SRC_ORIG_ITEM_NR: item}
+                )
+                lp_intercept = lp_generic_intercept.query(f"{c.CATEGORY_2} == '{product_category}'").assign(
+                    **{c.SRC_ORIG_ITEM_NR: item}
+                )
 
         else:
             elasticity = fill_missing_value_with_generic(df, product_promo_elasticity, generic_elasticity)
             intercept = fill_missing_value_with_generic(df, product_promo_elasticity_intercept, generic_intercept)
+            lp_elasticity = fill_missing_value_with_generic(
+                df, lp_product_promo_elasticity_deflection, lp_generic_elasticity
+            )
+            lp_intercept = fill_missing_value_with_generic(
+                df, lp_product_promo_elasticity_intercept_deflection, lp_generic_intercept
+            )
 
         elasticity = elasticity.rename(columns={c.VALUE: c.ELASTICITY})
         intercept = intercept.rename(columns={c.VALUE: c.INTERCEPT})
+        lp_elasticity = lp_elasticity.rename(columns={c.VALUE: c.ELASTICITY_LP_DEFLECTION})
+        lp_intercept = lp_intercept.rename(columns={c.VALUE: c.ELASTICITY_INTERCEPT_LP_DEFLECTION})
 
-        return elasticity.merge(intercept, on=[c.SRC_ORIG_ITEM_NR, c.DRAWS], how="inner", validate="1:1")
+        elasticity_intercept = _merge_elasticities(
+            [elasticity, intercept, lp_elasticity, lp_intercept],
+            on=[c.SRC_ORIG_ITEM_NR, c.DRAWS],
+            how="inner",
+            validate="1:1",
+        )
+
+        return elasticity_intercept
 
     def create_binary_features(df: DataFrame) -> DataFrame:
         df = full_union(df, binary_feature_parameters)
@@ -136,11 +173,14 @@ def predict(
             how="inner",
         )
 
+    is_lp_promo = (out[c.CAMPAIGN_TYPE] == LIDL_PLUS).astype(int)
+
     out[c.UPLIFT] = np.exp(
         out[c.PSYCHOLOGICAL_THRESHOLD_VALUE]
         + out[c.BINARY_FEATURES]
         + out[c.INTERCEPT]
-        + out[c.ELASTICITY]
+        + out[c.ELASTICITY_INTERCEPT_LP_DEFLECTION] * is_lp_promo
+        + (out[c.ELASTICITY] + out[c.ELASTICITY_LP_DEFLECTION] * is_lp_promo)
         * np.arcsinh(non_linearity.iloc[0, 0] * np.log(out[c.PROMO_PRICE] / out[c.PRICE]))
         / non_linearity.iloc[0, 0]
     )

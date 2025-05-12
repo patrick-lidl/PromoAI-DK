@@ -28,6 +28,10 @@ class InputModelInout:
         return PriorsModelInout(
             overall_promo_price_elasticity=self._pymc_input["OVERALL_PROMO_PRICE_ELASTICITY"],
             promo_price_sigma=self._pymc_input["PROMO_PRICE_SIGMA"],
+            lp_overall_promo_price_elasticity=self._pymc_input["LP_OVERALL_PROMO_PRICE_ELASTICITY"],
+            lp_promo_price_sigma=self._pymc_input["LP_PROMO_PRICE_SIGMA"],
+            lp_overall_promo_price_elasticity_intercept=self._pymc_input["LP_OVERALL_PROMO_PRICE_ELASTICITY_INTERCEPT"],
+            lp_promo_price_sigma_intercept=self._pymc_input["LP_PROMO_PRICE_SIGMA_INTERCEPT"],
             intercept_mean=self._pymc_input["INTERCEPT_MEAN"],
             sigma=self._pymc_input["SIGMA"],
         )
@@ -37,6 +41,7 @@ class InputModelInout:
         """Bayesian Model Parameters"""
         return ParametersModelInout(
             generic_elasticity=self._pymc_input["GENERIC_ELASTICITY"],
+            lp_generic_elasticity=self._pymc_input["LP_GENERIC_ELASTICITY"],
             thresholds_parameters=self._pymc_input["THRESHOLDS_PARAMETERS"],
             non_linearity=self._pymc_input["NON_LINEARITY"],
             binary_features=self._pymc_input["BINARY_FEATURES"],
@@ -48,6 +53,7 @@ class InputModelInout:
         return VariablesModelInout(
             psychological_thresholds=self._pymc_input["PSYCHOLOGICAL_THRESHOLDS"],
             binary_feature_covariates=self._pymc_input["BINARY_FEATURE_COVARIATES"],
+            lp_promotion=self._pymc_input["LP_PROMOTION"],
             log_promo_depth=self._pymc_input["LOG_PROMO_DEPTH"],
             is_simplified=self._pymc_input["IS_SIMPLIFIED"],
             log_uplift=self._pymc_input["LOG_UPLIFT"],
@@ -78,6 +84,7 @@ class InputModelInout:
         return SamplerConfigsModel(
             draws=self._model_settings["iter_warmup"],
             tune=self._model_settings["iter_sampling"],
+            target_accept=self._model_settings.get("target_accept", 0.80),
             progressbar="split+stats",
             return_inferencedata=True,
             nuts_sampler_kwargs={"max_treedepth": self._model_settings["max_treedepth"]},
