@@ -173,7 +173,7 @@ def predict(
             how="inner",
         )
 
-    is_lp_promo = (out[c.CAMPAIGN_TYPE] == LIDL_PLUS).astype(int)
+    is_lp_promo = (~out[c.LIDL_PLUS_CATEGORY].isna()).astype(int)
 
     out[c.UPLIFT] = np.exp(
         out[c.PSYCHOLOGICAL_THRESHOLD_VALUE]
