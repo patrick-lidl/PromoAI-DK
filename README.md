@@ -41,6 +41,16 @@ After this setup, you can run the promoai jobs either manually or schedule it to
       - Action = Proxy SOCKS5 se1-mwg-p03.schwarz:1080
 - if you have problems setting up docker, please reach out to the cop ops platforms teams channel
 
+#### Experimental alternative
+As we have moved on from STAN, all dependencies are managable from python. As an experimental feature (no guarantees, no support) we added an init_script file to the country_folder.
+In order to set up a cluster, you will have to follow these instructions:
+- copy the init_script.sh to databricks
+- create a cluster based on Runtime 15.4 LTS
+- add the following environment variables to your cluster:
+ARTIFACTORY_USER={{secrets/uapc-prj-kv-secret-scope/ArtifactoryTechUserName}} \
+ARTIFACTORY_API_KEY={{secrets/uapc-prj-kv-secret-scope/ArtifactoryTechUserApiKey}}
+- add init_script.sh under init_scripts
+
 ### 2. Copy files from country folder to your own repo
 First create an own git repository in Azure DevOps if not already done. Clone your new repo locally. Then copy the files from the country folder from this repository into
 your own repo and place it at **root level**. It should look like this: <br/>
