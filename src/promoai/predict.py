@@ -5,7 +5,6 @@ import pandas as pd
 from pandas.core.api import DataFrame
 
 import promoai.columns as c
-from promoai.constants import LIDL_PLUS
 from promoai.utils import full_union, get_salary_week
 
 
@@ -91,17 +90,25 @@ def predict(
                     f"{c.SRC_ORIG_ITEM_NR} == '{item}'"
                 )
             else:
-                elasticity = generic_elasticity.query(f"{c.CATEGORY_2} == '{product_category}'").assign(
-                    **{c.SRC_ORIG_ITEM_NR: item}
+                elasticity = (
+                    generic_elasticity.query(f"{c.CATEGORY_2} == '{product_category}'")
+                    .assign(**{c.SRC_ORIG_ITEM_NR: item})
+                    .drop(columns=[c.CATEGORY_2])
                 )
-                intercept = generic_intercept.query(f"{c.CATEGORY_2} == '{product_category}'").assign(
-                    **{c.SRC_ORIG_ITEM_NR: item}
+                intercept = (
+                    generic_intercept.query(f"{c.CATEGORY_2} == '{product_category}'")
+                    .assign(**{c.SRC_ORIG_ITEM_NR: item})
+                    .drop(columns=[c.CATEGORY_2])
                 )
-                lp_elasticity = lp_generic_elasticity.query(f"{c.CATEGORY_2} == '{product_category}'").assign(
-                    **{c.SRC_ORIG_ITEM_NR: item}
+                lp_elasticity = (
+                    lp_generic_elasticity.query(f"{c.CATEGORY_2} == '{product_category}'")
+                    .assign(**{c.SRC_ORIG_ITEM_NR: item})
+                    .drop(columns=[c.CATEGORY_2])
                 )
-                lp_intercept = lp_generic_intercept.query(f"{c.CATEGORY_2} == '{product_category}'").assign(
-                    **{c.SRC_ORIG_ITEM_NR: item}
+                lp_intercept = (
+                    lp_generic_intercept.query(f"{c.CATEGORY_2} == '{product_category}'")
+                    .assign(**{c.SRC_ORIG_ITEM_NR: item})
+                    .drop(columns=[c.CATEGORY_2])
                 )
 
         else:
