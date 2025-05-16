@@ -69,6 +69,7 @@ DEFAULT_COLUMNS_TO_KEEP = [
     "YEAR_WEEK",
     "CAMPAIGN_TYPE",
     "promotion_domain",
+    c.LIDL_PLUS_CATEGORY,
 ]
 
 
