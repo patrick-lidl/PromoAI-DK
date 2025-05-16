@@ -23,7 +23,7 @@ hierarchy AS (
                        ELSE 'TEXTIL'
                    END
                ELSE SUB_ITEM_GRP_NAME
-           END AS SUB_ITEM_GRP_NAME
+           END AS SUB_ITEM_GRP_NAME_NEW
     FROM UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_HIERARCHY
     WHERE client_id = {{client_id}}
       AND src_dat_valid_from = (
@@ -58,23 +58,87 @@ sizes as(
         and client_id = {{client_id}}
     group by MAX_TABLE_HIERARCHY.SRC_ORIG_ITEM_NR
 )
-SELECT DISTINCT
-    TRIM(hierarchy.SRC_ORIG_ITEM_NR) AS SRC_ORIG_ITEM_NR,
-    hierarchy.SRC_FAMILYGRP_CD,
-    hierarchy.SUB_ITEM_GRP_NAME,
-    hierarchy.ITEM_GRP_INT_NAME,
-    hierarchy.SRC_ITEMGRP_INT_CD,
-    wawi_cte.ITEM_SHORT_DESC_1 AS ITEM_NAME,
-    wawi_cte.UNITSIZE,
-    wawi_cte.WEIGHT,
-    wawi_cte.ASSORTMENT_TYPE,
-    wawi_cte.BRAND_TYPE_CD,
-    brand_type_table.BRAND_TYPE_DESCR_SV AS BRAND_TYPE,
-    CAST(sizes.CASE_FACTOR_EURO AS FLOAT) AS CASE_FACTOR_EURO,
-    CAST(sizes.CASE_SIZE_DEC AS FLOAT) AS CASE_SIZE_DEC,
-    CAST(vat.PCT_VAT AS FLOAT) AS VAT,
-    CAST(vat.VAL_DEPOSIT AS FLOAT) AS CONTAINER_DEPOSIT_VALUE,
-    wawi_cte.PACKAGETYPE_DESC AS PACKAGE
+
+/* Takes all info we need from P_LEW_BIL_V_ITEM_HIERARCHY
+ on SRC_ORIG_ITEM_NR level. In most cases all ITEM_SID belonging to one SRC_ORIG_ITEM_NR
+ so just taking first is pragmatic solution*/
+select distinct trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR,
+    FIRST_VALUE(hierarchy.SRC_FAMILYGRP_CD) OVER (
+        PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+        ORDER BY hierarchy.ITEM_SID
+    ) as SRC_FAMILYGRP_CD,
+    FIRST_VALUE(hierarchy.SUB_ITEM_GRP_NAME) OVER (
+        PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+        ORDER BY hierarchy.ITEM_SID
+    ) as SUB_ITEM_GRP_NAME,
+    FIRST_VALUE(hierarchy.ITEM_GRP_INT_NAME) OVER (
+        PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+        ORDER BY hierarchy.ITEM_SID
+    ) as ITEM_GRP_INT_NAME,
+    FIRST_VALUE(hierarchy.SRC_ITEMGRP_INT_CD) OVER (
+        PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+        ORDER BY hierarchy.ITEM_SID
+    ) as SRC_ITEMGRP_INT_CD,
+     FIRST_VALUE(wawi_cte.ITEM_SHORT_DESC_1) OVER (
+        PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+        ORDER BY hierarchy.ITEM_SID
+    ) as ITEM_NAME,
+    FIRST_VALUE(wawi_cte.UNITSIZE
+    ) OVER (
+        PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+        ORDER BY hierarchy.ITEM_SID
+    ) as UNITSIZE,
+    FIRST_VALUE(wawi_cte.WEIGHT
+    ) OVER (
+        PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+        ORDER BY hierarchy.ITEM_SID
+    ) as WEIGHT,
+    FIRST_VALUE(wawi_cte.ASSORTMENT_TYPE
+    )
+     OVER (
+        PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+        ORDER BY hierarchy.ITEM_SID
+    ) as ASSORTMENT_TYPE,
+    FIRST_VALUE(wawi_cte.BRAND_TYPE_CD
+    )
+     OVER (
+        PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+        ORDER BY hierarchy.ITEM_SID
+    ) as BRAND_TYPE_CD,
+    FIRST_VALUE(brand_type_table.BRAND_TYPE_DESCR_SV
+    )
+     OVER (
+        PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+        ORDER BY hierarchy.ITEM_SID
+    ) as BRAND_TYPE,
+    cast(
+        FIRST_VALUE(sizes.CASE_FACTOR_EURO) OVER (
+            PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+            ORDER BY hierarchy.ITEM_SID
+        ) as float
+    ) as CASE_FACTOR_EURO,
+    cast(
+        FIRST_VALUE(sizes.CASE_SIZE_DEC) OVER (
+            PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+            ORDER BY hierarchy.ITEM_SID
+        ) as float
+    ) as CASE_SIZE_DEC,
+    cast(
+        FIRST_VALUE(vat.PCT_VAT) OVER (
+            PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+            ORDER BY hierarchy.ITEM_SID
+        ) as float
+    ) as VAT,
+    cast(
+        FIRST_VALUE(vat.VAL_DEPOSIT) OVER (
+            PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+            ORDER BY hierarchy.ITEM_SID
+        ) as float
+    ) as CONTAINER_DEPOSIT_VALUE,
+    FIRST_VALUE(wawi_cte.PACKAGETYPE_DESC) OVER (
+        PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+        ORDER BY hierarchy.ITEM_SID
+    ) as PACKAGE,
 FROM hierarchy
 INNER JOIN MAX_TABLE_HIERARCHY ON MAX_TABLE_HIERARCHY.item_sid = hierarchy.item_sid
 LEFT JOIN vat ON MAX_TABLE_HIERARCHY.item_sid = vat.item_sid
