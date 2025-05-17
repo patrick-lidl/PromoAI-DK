@@ -83,11 +83,6 @@ select distinct trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR,
         PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
         ORDER BY hierarchy.ITEM_SID
     ) as ITEM_NAME,
-    FIRST_VALUE(wawi_cte.UNITSIZE
-    ) OVER (
-        PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
-        ORDER BY hierarchy.ITEM_SID
-    ) as UNITSIZE,
     FIRST_VALUE(wawi_cte.WEIGHT
     ) OVER (
         PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
