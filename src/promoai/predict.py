@@ -5,7 +5,7 @@ import pandas as pd
 from pandas.core.api import DataFrame
 
 import promoai.columns as c
-from promoai.utils import full_union, get_salary_week
+from promoai.utils import convert_bulk_str_to_int, get_salary_week
 
 
 def fill_missing_value_with_generic(data: DataFrame, item_value: DataFrame, generic_value: DataFrame):
@@ -73,44 +73,57 @@ def predict(
         column.split("_parameter")[0] for column in binary_feature_parameters.columns if "parameter" in column
     ]
 
+    # Temporary change to guarantee backwards compatibility for both, string and int type item nr
+    # Since this updates the input dfs by reference, the predict function should speed up
+    # after first usage, if type has to be converted from int to str
+    # If type has to be converted for "df" here, re-convert before returning the df
+    df_has_item_nr_type_conv = convert_bulk_str_to_int(
+        [
+            df,
+            baseline_demand,
+            product_promo_elasticity,
+            product_promo_elasticity_intercept,
+            lp_product_promo_elasticity_deflection,
+            lp_product_promo_elasticity_intercept_deflection,
+            non_promo_price_in_out,
+        ],
+        [c.SRC_ORIG_ITEM_NR],
+    )[0][c.SRC_ORIG_ITEM_NR]  # check if there was a type conversion in the first object ("df") for the item nr col
+
     def create_elasticity_intercept(df: DataFrame) -> DataFrame:
         def _merge_elasticities(dfs: list[DataFrame], **merge_kwargs) -> DataFrame:
             if not dfs:
                 raise ValueError("The list of DataFrames is empty.")
             return reduce(lambda left, right: left.merge(right, **merge_kwargs), dfs)
 
+        def _rename_elasticity_dfs(dfs: list[DataFrame], mappings: list[dict[str, str]]) -> list[DataFrame]:
+            if len(dfs) != len(mappings):
+                raise ValueError("len dfs not equal to len mappings")
+            return [df.rename(columns=mapping) for df, mapping in zip(dfs, mappings)]
+
+        def _generic_filter(df: DataFrame, category: str, item: int) -> DataFrame:
+            return df[df[c.CATEGORY_2] == category].assign(**{c.SRC_ORIG_ITEM_NR: item}).drop(columns=[c.CATEGORY_2])
+
+        def _individual_filter(df: DataFrame, item: int) -> DataFrame:
+            return df[df[c.SRC_ORIG_ITEM_NR] == item]
+
+        # Single Item Case
         if df[c.SRC_ORIG_ITEM_NR].nunique() == 1:
             item = df[c.SRC_ORIG_ITEM_NR].iloc[0]
             product_category = df[c.CATEGORY_2].iloc[0]
-            if item in product_promo_elasticity[c.SRC_ORIG_ITEM_NR].unique():
-                elasticity = product_promo_elasticity.query(f"{c.SRC_ORIG_ITEM_NR} == '{item}'")
-                intercept = product_promo_elasticity_intercept.query(f"{c.SRC_ORIG_ITEM_NR} == '{item}'")
-                lp_elasticity = lp_product_promo_elasticity_deflection.query(f"{c.SRC_ORIG_ITEM_NR} == '{item}'")
-                lp_intercept = lp_product_promo_elasticity_intercept_deflection.query(
-                    f"{c.SRC_ORIG_ITEM_NR} == '{item}'"
-                )
-            else:
-                elasticity = (
-                    generic_elasticity.query(f"{c.CATEGORY_2} == '{product_category}'")
-                    .assign(**{c.SRC_ORIG_ITEM_NR: item})
-                    .drop(columns=[c.CATEGORY_2])
-                )
-                intercept = (
-                    generic_intercept.query(f"{c.CATEGORY_2} == '{product_category}'")
-                    .assign(**{c.SRC_ORIG_ITEM_NR: item})
-                    .drop(columns=[c.CATEGORY_2])
-                )
-                lp_elasticity = (
-                    lp_generic_elasticity.query(f"{c.CATEGORY_2} == '{product_category}'")
-                    .assign(**{c.SRC_ORIG_ITEM_NR: item})
-                    .drop(columns=[c.CATEGORY_2])
-                )
-                lp_intercept = (
-                    lp_generic_intercept.query(f"{c.CATEGORY_2} == '{product_category}'")
-                    .assign(**{c.SRC_ORIG_ITEM_NR: item})
-                    .drop(columns=[c.CATEGORY_2])
-                )
+            if item in product_promo_elasticity[c.SRC_ORIG_ITEM_NR].values:
+                elasticity = _individual_filter(product_promo_elasticity, item)
+                intercept = _individual_filter(product_promo_elasticity_intercept, item)
+                lp_elasticity = _individual_filter(lp_product_promo_elasticity_deflection, item)
+                lp_intercept = _individual_filter(lp_product_promo_elasticity_intercept_deflection, item)
 
+            else:
+                elasticity = _generic_filter(generic_elasticity, product_category, item)
+                intercept = _generic_filter(generic_intercept, product_category, item)
+                lp_elasticity = _generic_filter(lp_generic_elasticity, product_category, item)
+                lp_intercept = _generic_filter(lp_generic_intercept, product_category, item)
+
+        # Multi Item Case
         else:
             elasticity = fill_missing_value_with_generic(df, product_promo_elasticity, generic_elasticity)
             intercept = fill_missing_value_with_generic(df, product_promo_elasticity_intercept, generic_intercept)
@@ -121,10 +134,13 @@ def predict(
                 df, lp_product_promo_elasticity_intercept_deflection, lp_generic_intercept
             )
 
-        elasticity = elasticity.rename(columns={c.VALUE: c.ELASTICITY})
-        intercept = intercept.rename(columns={c.VALUE: c.INTERCEPT})
-        lp_elasticity = lp_elasticity.rename(columns={c.VALUE: c.ELASTICITY_LP_DEFLECTION})
-        lp_intercept = lp_intercept.rename(columns={c.VALUE: c.ELASTICITY_INTERCEPT_LP_DEFLECTION})
+        elasticity, intercept, lp_elasticity, lp_intercept = _rename_elasticity_dfs(
+            [elasticity, intercept, lp_elasticity, lp_intercept],
+            mappings=[
+                {c.VALUE: x}
+                for x in [c.ELASTICITY, c.INTERCEPT, c.ELASTICITY_LP_DEFLECTION, c.ELASTICITY_INTERCEPT_LP_DEFLECTION]
+            ],
+        )
 
         elasticity_intercept = _merge_elasticities(
             [elasticity, intercept, lp_elasticity, lp_intercept],
@@ -136,7 +152,7 @@ def predict(
         return elasticity_intercept
 
     def create_binary_features(df: DataFrame) -> DataFrame:
-        df = full_union(df, binary_feature_parameters)
+        df = df.merge(binary_feature_parameters, how="cross")
 
         df[c.SALARY_WEEK] = get_salary_week(df[c.DATE])
 
@@ -147,7 +163,7 @@ def predict(
         return df[[c.DATE, c.SRC_ORIG_ITEM_NR, c.DRAWS, c.BINARY_FEATURES]].drop_duplicates()
 
     def create_thresholds(df: DataFrame) -> DataFrame:
-        out = full_union(thresholds_parameters, df[[c.DATE, c.SRC_ORIG_ITEM_NR, c.PROMO_PRICE, c.PRICE]])
+        out = df[[c.DATE, c.SRC_ORIG_ITEM_NR, c.PROMO_PRICE, c.PRICE]].merge(thresholds_parameters, how="cross")
 
         out[c.PSYCHOLOGICAL_THRESHOLD_VALUE] = 0
 
@@ -210,4 +226,10 @@ def predict(
     if c.PURCHASES_PROMO in df.columns:
         out = out.rename(columns={c.PURCHASES_PROMO: c.PREDICTION})
 
-    return df.merge(out, on=[c.DATE, c.SRC_ORIG_ITEM_NR, c.PROMO_PRICE], how="left")
+    df = df.merge(out, on=[c.DATE, c.SRC_ORIG_ITEM_NR, c.PROMO_PRICE], how="left")
+
+    # ensure backwards compatibility with c.SRC_ORIG_ITEM_NR as string type
+    if df_has_item_nr_type_conv:
+        df[c.SRC_ORIG_ITEM_NR] = df[c.SRC_ORIG_ITEM_NR].astype(str)
+
+    return df

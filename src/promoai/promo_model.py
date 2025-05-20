@@ -5,7 +5,7 @@ from pandas.core.api import DataFrame, Series
 import promoai.columns as c
 from promoai.constants import ASSORTMENT, IN_OUT, LIDL_PLUS
 from promoai.predict import predict
-from promoai.utils import create_mapping, encode_data, full_union, get_encoded
+from promoai.utils import convert_bulk_str_to_int, create_mapping, encode_data, full_union, get_encoded
 
 
 class PromoModel:
@@ -329,6 +329,20 @@ class PromoModel:
             np.where(uncertainty_by_item[c.VALUE] > 0.7, "Medium", "Low"),
         )
         self.uncertainty_by_item = uncertainty_by_item.set_index(c.SRC_ORIG_ITEM_NR)["UNCERTAINITY"].to_dict()
+
+        # Convert the ITEM NR to type INT to improve performance down the road.
+        # e.g. Filtering on int is much faster than on str
+        convert_bulk_str_to_int(
+            [
+                self.product_promo_elasticity,
+                self.product_promo_elasticity_intercept,
+                self.lp_product_promo_elasticity_deflection,
+                self.lp_product_promo_elasticity_intercept_deflection,
+                self.non_promo_price_in_out,
+                self.baseline_demand,
+            ],
+            [c.SRC_ORIG_ITEM_NR],
+        )
 
     def predict(
         self,
