@@ -26,7 +26,7 @@ variables:
   - name: projectCountry
     value: xx
   - name: projectImage
-    value: dbr_with_stan
+    value: dbx_image
   - name: deploymentStage
     value: ${{ parameters.deploymentStage }}
   - name: deploymentLabel
@@ -70,19 +70,46 @@ stages:
         steps:
           - bash: |
               set -ex
-              python -m pip install poetry
-              pip install poetry-plugin-export==1.8.0
-              poetry export -f requirements.txt --without-hashes -E infrastructure -E training -E competitor | tail -n +4 > requirements.txt
+              python -m pip install uv
+
+              # check if uv.lock exists
+              if [ -f "uv.lock" ]; then
+              # check if uv.lock is still valid (https://github.com/astral-sh/uv/issues/7639)
+                    if uv lock --locked --offline; then
+                      echo "uv.lock is compatible."
+                    else
+                      echo "uv.lock is not compatible or another error occurred. Recreating lock"
+                      uv lock --upgrade
+                    fi
+                  else
+                    echo "uv.lock not found, creating it"
+                    uv lock --upgrade
+                  fi
             env:
               PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
-            displayName: "Installing poetry and exporting requirements.txt"
+              UV_DEFAULT_INDEX: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
+              UV_INDEX: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple
+            displayName: "Installing uv and ensuring valid uv.lock"
+          - bash: |
+              set -ex
+              uv export --no-hashes --format requirements.txt --extra training --extra competitor --extra infrastructure  --no-emit-package torch --no-emit-project --no-annotate > requirements.txt
+              cat requirements.txt
+            displayName: "Exporting requirements.txt"
           - bash: |
               set -ex
               echo $(artifactoryApiKey) | docker login --username $(artifactoryUser) --password-stdin schwarzit-docker.jfrog.io
 
-              docker build --squash --build-arg ARTIFACTORY_USER=$(artifactoryUser) --build-arg ARTIFACTORY_API_KEY=$(artifactoryApiKey) --progress=plain --tag uapc-$(projectId)-$(projectImage) .
+              docker build \
+              -f Dockerfile \
+              --build-arg ARTIFACTORY_USER=$(artifactoryUser) --build-arg ARTIFACTORY_API_KEY=$(artifactoryApiKey) \
+              --progress=plain \
+              --tag uapc-$(projectId)-$(projectImage) .
+
               docker inspect uapc-$(projectId)-$(projectImage) --format  "{{ .Size }}"
             workingDirectory: .
+            env:
+              ARTIFACTORY_USER: $(artifactoryUser)
+              ARTIFACTORY_API_KEY: $(artifactoryApiKey)
             displayName: "Build Docker Image"
           - bash: |
               docker save uapc-$(projectId)-$(projectImage)| gzip > uapc-$(projectId)-$(projectImage).tar.gz
