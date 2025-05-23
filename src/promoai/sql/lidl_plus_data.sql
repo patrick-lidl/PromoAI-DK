@@ -1,3 +1,17 @@
+with MAX_TABLE_HIERARCHY as (
+    select distinct trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR,
+        hierarchy.ITEM_SID
+    from UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_HIERARCHY as hierarchy
+    inner join (
+        select trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR, max(SRC_DAT_VALID_FROM) as SRC_DAT_VALID_FROM
+        from UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_HIERARCHY as hierarchy
+        where client_id = {{client_id}}
+        group by all
+    ) as max_date
+        on max_date.SRC_ORIG_ITEM_NR = trim(hierarchy.SRC_ORIG_ITEM_NR)
+        and max_date.SRC_DAT_VALID_FROM = hierarchy.SRC_DAT_VALID_FROM
+        where client_id = {{client_id}}
+)
 -- Lidl Plus info
 -- Automated Coupon	goes out to segment, e.g. customer journey, students
 -- Coupon Plus Prize Goal 1-3 you get when you have done some shopping and you get 1 article as gift
@@ -54,13 +68,13 @@ from (
                     ) as COUPON_PROMO_TYPE_DESCR,
                     coupon_promo_type_sid
                 from UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_REF_COUPON_PROMOTION_TYPE
-            ) promotion_type on promotions.coupon_promo_type_sid = promotion_type.coupon_promo_type_sid
-            left join {{"MAX_TABLE_HIERARCHY"|expand_table_name}} as max_table_hierarchy on max_table_hierarchy.ITEM_SID = receipts.ITEM_SID
-            left join UAPC.DATA_SHARED_LDL.P_LEW_CORE_AC_V_POS_DISCOUNT discount on receipts.discount_sid = discount.discount_sid
+            ) promotion_type using (coupon_promo_type_sid)
+            left join max_table_hierarchy using(ITEM_SID)
+            left join UAPC.DATA_SHARED_LDL.P_LEW_CORE_AC_V_POS_DISCOUNT discount using(discount_sid)
         where RECEIPT_DT >= '{{first_lidl_plus_date_in_scope}}'
             and RECEIPT_DT < '{{train_date|add_days(7)}}'
             and discount.client_id = {{client_id}}
             and receipts.client_id = {{client_id}}
         group by all
     ) data
-    left join {{"HIERARCHY_UNIQUE"|expand_table_name}} as vat on vat.SRC_ORIG_ITEM_NR = data.SRC_ORIG_ITEM_NR;
+    left join {{"HIERARCHY_UNIQUE"|expand_table_name}} as vat using(SRC_ORIG_ITEM_NR)

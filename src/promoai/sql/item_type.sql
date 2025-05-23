@@ -1,3 +1,17 @@
+with MAX_TABLE_HIERARCHY as (
+    select distinct trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR,
+        hierarchy.ITEM_SID
+    from UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_HIERARCHY as hierarchy
+    inner join (
+        select trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR, max(SRC_DAT_VALID_FROM) as SRC_DAT_VALID_FROM
+        from UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_HIERARCHY as hierarchy
+        where client_id = {{client_id}}
+        group by all
+    ) as max_date
+        on max_date.SRC_ORIG_ITEM_NR = trim(hierarchy.SRC_ORIG_ITEM_NR)
+        and max_date.SRC_DAT_VALID_FROM = hierarchy.SRC_DAT_VALID_FROM
+        where client_id = {{client_id}}
+)
 select hierarchy.SRC_ORIG_ITEM_NR,
     BUYING_LIST_TYPE_DESC,
     to_char(DAT_REC_START) as DAT_REC_START,
@@ -11,7 +25,7 @@ select hierarchy.SRC_ORIG_ITEM_NR,
         end
     ) as FOOD_THEMEN
 from UAPC.DATA_SHARED_LDL.P_LEW_CORE_AC_V_WAWI_ITM_ITEM wawi
-    inner join {{"MAX_TABLE_HIERARCHY"|expand_table_name}} hierarchy on wawi.item_sid = hierarchy.item_sid
+    inner join MAX_TABLE_HIERARCHY hierarchy on wawi.item_sid = hierarchy.item_sid
     inner join (
         select ITEM_SID,
             max(DAT_VALID_UNTIL) as LAST_BUYING_PRICE_DATE
