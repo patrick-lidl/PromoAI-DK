@@ -57,6 +57,16 @@ class BaselineDemandModel(Pipeline):
         data_to_model[c.BASELINE] = data_to_model.groupby([c.SRC_ORIG_ITEM_NR])[c.BASELINE].ffill()
         data_to_model = data_to_model.dropna()
 
+        ids_with_average += (
+            data_to_model[data_to_model[c.BASELINE] > 0]
+            .groupby([c.SRC_ORIG_ITEM_NR])[c.BASELINE]
+            .nunique()
+            .reset_index()
+            .query("BASELINE == 1")[c.SRC_ORIG_ITEM_NR]
+            .unique()
+            .tolist()
+        )
+
         out, _ = run_neural_prophet_weekly(
             df=data_to_model,
             steps_to_predict=60,
