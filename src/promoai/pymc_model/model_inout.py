@@ -6,6 +6,7 @@ import numpy as np
 import pymc as pm
 from xarray import DataArray
 
+import promoai.columns as c
 from promoai.pymc_model.input_model_inout import InputModelInout
 
 
@@ -45,14 +46,14 @@ class ModelInout:
                 "product_promo_elasticity_modelled",
                 mu=self.priors.overall_promo_price_elasticity[self.mapping_tables.product_to_product_category],
                 sigma=self.priors.promo_price_sigma,
-                dims="SRC_ORIG_ITEM_NR",
+                dims=c.SRC_ORIG_ITEM_NR,
             )
 
             product_promo_elasticity_intercept = pm.Normal(
                 "product_promo_elasticity_intercept",
                 mu=self.priors.intercept_mean,
                 sigma=3,
-                dims="SRC_ORIG_ITEM_NR",
+                dims=c.SRC_ORIG_ITEM_NR,
             )
 
             # IF more than one observation for the given product --> Use product promo elasticity modelled
@@ -64,8 +65,42 @@ class ModelInout:
                     self.parameters.generic_elasticity[self.mapping_tables.product_to_product_category],
                     product_promo_elasticity_modelled,
                 ),
-                dims="SRC_ORIG_ITEM_NR",
+                dims=c.SRC_ORIG_ITEM_NR,
             )
+
+            #################
+            # LP Promotions #
+            #################
+
+            lp_product_promo_elasticity_modelled = pm.Normal(
+                "lp_product_promo_elasticity_modelled",
+                mu=self.priors.lp_overall_promo_price_elasticity[self.mapping_tables.product_to_product_category],
+                sigma=self.priors.lp_promo_price_sigma,
+                dims=c.SRC_ORIG_ITEM_NR,
+            )
+
+            lp_product_promo_elasticity_deflection = pm.Deterministic(
+                "lp_product_promo_elasticity_deflection",
+                pm.math.switch(  # type: ignore
+                    self.variables.is_simplified,
+                    self.parameters.lp_generic_elasticity[self.mapping_tables.product_to_product_category],
+                    lp_product_promo_elasticity_modelled,
+                ),
+                dims=c.SRC_ORIG_ITEM_NR,
+            )
+
+            lp_product_promo_elasticity_intercept_deflection = pm.Normal(
+                "lp_product_promo_elasticity_intercept_deflection",
+                mu=self.priors.lp_overall_promo_price_elasticity_intercept[
+                    self.mapping_tables.product_to_product_category
+                ],
+                sigma=self.priors.lp_promo_price_sigma_intercept,
+                dims=c.SRC_ORIG_ITEM_NR,
+            )
+
+            #########
+            # Sigma #
+            #########
 
             sigma = pm.TruncatedNormal(
                 "sigma",
@@ -74,11 +109,21 @@ class ModelInout:
                 lower=0.00001,
             )
 
+            ##############
+            # Likelihood #
+            ##############
+
             mu = (
-                product_promo_elasticity[self.mapping_tables.observation_to_product]
+                (
+                    product_promo_elasticity[self.mapping_tables.observation_to_product]
+                    + lp_product_promo_elasticity_deflection[self.mapping_tables.observation_to_product]
+                    * self.variables.lp_promotion
+                )
                 * pm.math.arcsinh(self.parameters.non_linearity * self.variables.log_promo_depth)  # type: ignore
                 / self.parameters.non_linearity
                 + product_promo_elasticity_intercept[self.mapping_tables.observation_to_product]
+                + lp_product_promo_elasticity_intercept_deflection[self.mapping_tables.observation_to_product]
+                * self.variables.lp_promotion
                 + pm.math.dot(self.variables.psychological_thresholds, self.parameters.thresholds_parameters)  # type: ignore
                 + pm.math.dot(self.variables.binary_feature_covariates, self.parameters.binary_features)  # type: ignore
             )

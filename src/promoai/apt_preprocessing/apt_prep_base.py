@@ -5,6 +5,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
+import promoai.columns as c
 from promoai.apt_preprocessing.lia_utils_prep import (
     _convert_media_placement_list_to_string,
     _filter_by_time_horizon,
@@ -12,6 +13,7 @@ from promoai.apt_preprocessing.lia_utils_prep import (
     _get_renamed_casted_mandatory_columns,
     _set_default_valid_to_if_missing,
 )
+from promoai.constants import LIDL_PLUS, LP_OFFERS, STANDARD_COUPON
 
 # no requirement to have pyspark installed locally
 try:
@@ -43,6 +45,7 @@ COLUMNS_OF_INTEREST = {
     "promotionItem_figures_periodFigures_plannedPriceReduction_lPlus": "LP billiger %",  # has weird entries
     "promotionItem_caseSize": "ITEM_BY_PACKAGE",
     "promotionItem_item_promotionDomain_shortDescription": "promotion_domain",
+    "promotionItem_salesAmountTotal": "CAMPAIGN_AMOUNT_NEW",
 }
 
 DEFAULT_COLUMNS_TO_KEEP = [
@@ -66,6 +69,7 @@ DEFAULT_COLUMNS_TO_KEEP = [
     "YEAR_WEEK",
     "CAMPAIGN_TYPE",
     "promotion_domain",
+    c.LIDL_PLUS_CATEGORY,
 ]
 
 
@@ -161,6 +165,24 @@ class AptPreProcessorBase:
     def _filter_unit_prognosis_at_least_one(data: DataFrame) -> DataFrame:
         return data.filter(F.col("CAMPAIGN_AMOUNT").__gt__(1))
 
+    @staticmethod
+    def _add_lidl_plus_category(df: pd.DataFrame) -> pd.DataFrame:
+        """Adds the LIDL_PLUS_CATEGORY column to the dataframe."""
+
+        assert c.CAMPAIGN_TYPE in df.columns, f"{c.CAMPAIGN_TYPE} is a required column"
+        assert c.COMMENT in df.columns, f"{c.COMMENT} is a required column"
+
+        _is_lp = df[c.CAMPAIGN_TYPE] == LIDL_PLUS
+        _is_offer = df[c.COMMENT].str.contains("OFFER")
+        _is_coupon = df[c.COMMENT].str.contains("COUPON")
+
+        condlist = [_is_lp & _is_offer, _is_lp & _is_coupon]
+        choicelist = [LP_OFFERS, STANDARD_COUPON]
+
+        df[c.LIDL_PLUS_CATEGORY] = np.select(condlist, choicelist, default=np.nan)
+
+        return df
+
     def _add_binary_features(self, df: DataFrame) -> DataFrame:
         """Adds binary features 'GABLE', 'TV', 'BILLBOARD' and 'PAGE_ONE' to preprocessed apt-data.
 
@@ -233,6 +255,7 @@ class AptPreProcessorBase:
         df["DAYS_WITH_PROMO"] = (pd.to_datetime(df["valid_to"]) - pd.to_datetime(df["valid_from"])).dt.days.__add__(1)
 
         df["CAMPAIGN_TYPE"] = np.where(df["KAMPAGNE"].str.upper().str.contains(r"PLUS|\+"), "LIDL_PLUS", "NORMAL")
+        df = self._add_lidl_plus_category(df)
 
         df["LIDL_PLUS_PRICE"] = np.where(df["CAMPAIGN_TYPE"] == "LIDL_PLUS", df["PROMO_PRICE"], np.nan)
 
@@ -270,6 +293,8 @@ class AptPreProcessorBase:
         df = df.sort_values(by=["DATE", "SRC_ORIG_ITEM_NR", "CAMPAIGN_AMOUNT"]).drop_duplicates(
             subset=["DATE", "SRC_ORIG_ITEM_NR"], keep="last"
         )
+
+        df["CAMPAIGN_AMOUNT"] = df["CAMPAIGN_AMOUNT_NEW"].fillna(df["CAMPAIGN_AMOUNT"]).astype(float)
 
         return df[self.columns_to_keep + list(self.binary_feature_conditions.keys())].reset_index(drop=True)
 

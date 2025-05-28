@@ -2,6 +2,7 @@ from infrastructure_api import Pipeline
 from pandas.core.api import DataFrame
 
 import promoai.columns as c
+from promoai.constants import LIDL_PLUS, NORMAL
 from promoai.utils import create_year_week_from_date
 
 
@@ -12,13 +13,14 @@ class EvaluatePromoPredictions(Pipeline):
         predictions = (
             self.data_manager.read_all_past_files("future_apt_predictions")
             .query(f"{c.DATE} > {c.TRAIN_DATE}")
-            .query(f"{c.CAMPAIGN_TYPE} == 'NORMAL'")[
+            .query(f"{c.CAMPAIGN_TYPE}.isin(['{NORMAL}', '{LIDL_PLUS}'])")[
                 [
                     c.DATE,
                     c.TRAIN_DATE,
                     c.SRC_ORIG_ITEM_NR,
                     c.CATEGORY_1,
                     c.CATEGORY_2,
+                    c.CAMPAIGN_TYPE,
                     c.CAMPAIGN_AMOUNT,
                     c.UNIT_PROGNOSIS,
                     c.PURCHASES_PROMO,
@@ -33,6 +35,7 @@ class EvaluatePromoPredictions(Pipeline):
                     c.SRC_ORIG_ITEM_NR,
                     c.CATEGORY_1,
                     c.CATEGORY_2,
+                    c.CAMPAIGN_TYPE,
                     c.UNCERTAINTY,
                     c.CAMPAIGN_AMOUNT,
                 ],
@@ -55,6 +58,7 @@ class EvaluatePromoPredictions(Pipeline):
                 c.SRC_ORIG_ITEM_NR,
                 c.CATEGORY_1,
                 c.CATEGORY_2,
+                c.CAMPAIGN_TYPE,
                 c.CAMPAIGN_AMOUNT,
                 c.ACTUAL,
                 c.UNCERTAINTY,

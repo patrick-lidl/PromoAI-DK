@@ -4,13 +4,13 @@ version = "0.1.0"
 description = ""
 authors = [{ name = "dummy", email = "dummy@lidl.com" }]
 license = "Proprietary"
-requires-python = ">= 3.10, <=3.12"
+requires-python = ">= 3.10, <3.12"
 dependencies = [
     "openpyxl",
     "pandas[excel]>=2",
     "pyarrow",
     "xlsxwriter>3.0.8",
-    "promoai>=4.0.1",
+    "promoai>=5.1.1",
     "regex>=2024.11.6",
     "numpy",
     "types-PyYAML",
@@ -95,3 +95,13 @@ unfixable = []
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
+
+[[tool.uv.index]]
+name = "jfrog-cop"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple"
+
+
+[[tool.uv.index]]
+name = "jfrog"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+default = true

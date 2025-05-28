@@ -1,6 +1,8 @@
 import logging
+from functools import partial
 
 import pandas as pd
+from pandas.api.types import is_string_dtype
 from pandas.core.api import DataFrame, Series
 
 import promoai.columns as c
@@ -132,3 +134,29 @@ def encode_data(data: DataFrame, mapping_tables: dict[str, DataFrame]) -> DataFr
 def get_encoded(name: str) -> str:
     """Creates name for encoded"""
     return "_".join([name, c.ENCODED])
+
+
+def convert_bulk_str_to_int(dfs: list[DataFrame], cols: list[str]) -> list[dict[str, bool]]:
+    """
+    This function by design only covers str to int conversion, to introduce as little
+    overhead as possible (e.g. required for checking different types).
+    If you require a generalized function, write a wrapper, but leave this function untouched.
+
+    >>> df = pd.DataFrame({"a": ["1", "2", "3"]})
+    >>> type_conv_idx = convert_bulk_str_to_int([df], ["a"])
+    >>> print(df.dtypes)
+    a    int64
+    dtype: object
+
+    >>> print(type_conv_idx)
+    [{'a': True}]
+    """
+
+    return list(map(partial(convert_str_to_int, cols=cols), dfs))
+
+
+def convert_str_to_int(df: DataFrame, cols: list[str]) -> dict[str, bool]:
+    str_cols = [col for col in cols if is_string_dtype(df[col])]
+    df[str_cols] = df[str_cols].astype(int)
+
+    return {col: col in str_cols for col in cols}

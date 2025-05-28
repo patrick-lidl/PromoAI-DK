@@ -3,6 +3,10 @@
 This repository is the PromoAI Asset for predicting the demand of articles in promotions. This readme describes how to
 set up the project and addresses general questions.
 
+In addition to this readme you will find further content [here](https://schwarzit.sharepoint.com/:f:/t/LidlAnalytics/EtnxuX4_SzVHuvRxIUYxUDwBs16PJAUd7-B28Pdx0Wl19A?e=TEhpjH) (like video from the intro sesion).
+
+**Please use the [Promotion Forecasting INT-NAT JF](https://teams.microsoft.com/l/meetup-join/19%3ameeting_ZjU2MWFmNWQtNGQ1NC00MmM4LWFiMDQtNDg4MWViY2U5MDcx%40thread.v2/0?context=%7b%22Tid%22%3a%22d04f4717-5a6e-4b98-b3f9-6918e0385f4c%22%2c%22Oid%22%3a%229b823e69-231d-400f-b356-9fdebb7b9265%22%7d) meeting or chat if you face propblem with the set-up.**
+
 # What is the PromoAI Asset used for?
 You can use the asset to estimate the demand of promotions that are planned in the future. Also, the price demand elasticities are modeled which facilitates to find the "right" price for a promotion depending on what you want to optimize (e.g., margin or turnover).
 
@@ -40,6 +44,16 @@ After this setup, you can run the promoai jobs either manually or schedule it to
       - Target Ports = 443
       - Action = Proxy SOCKS5 se1-mwg-p03.schwarz:1080
 - if you have problems setting up docker, please reach out to the cop ops platforms teams channel
+
+#### Experimental alternative
+As we have moved on from STAN, all dependencies are managable from python. As an experimental feature (no guarantees, no support) we added an init_script file to the country_folder.
+In order to set up a cluster, you will have to follow these instructions:
+- copy the init_script.sh to databricks
+- create a cluster based on Runtime 15.4 LTS
+- add the following environment variables to your cluster:
+ARTIFACTORY_USER={{secrets/uapc-prj-kv-secret-scope/ArtifactoryTechUserName}} \
+ARTIFACTORY_API_KEY={{secrets/uapc-prj-kv-secret-scope/ArtifactoryTechUserApiKey}}
+- add init_script.sh under init_scripts
 
 ### 2. Copy files from country folder to your own repo
 First create an own git repository in Azure DevOps if not already done. Clone your new repo locally. Then copy the files from the country folder from this repository into

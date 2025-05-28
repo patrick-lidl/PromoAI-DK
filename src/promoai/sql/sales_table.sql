@@ -265,7 +265,7 @@ SRC_TABLE_PRE_AGG as(
         ) as PRICE
     from FULL_SALES_TABLE as full_sales_table
         inner join max_table_hierarchy on max_table_hierarchy.ITEM_SID = full_sales_table.ITEM_SID
-),
+)
 /*
  Now we aggregate everything to SRC_ORIG_ITEM_NR level. The reason we group on e.g. PRICE_BUYING is that
  it is unique since we did a FIRST_VALUE in src_table_pre_agg

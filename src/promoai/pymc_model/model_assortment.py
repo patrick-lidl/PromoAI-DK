@@ -65,6 +65,38 @@ class ModelAssortment:
                 dims=c.SRC_ORIG_ITEM_NR,
             )
 
+            #################
+            # LP Promotions #
+            #################
+
+            lp_overall_promo_price_elasticity = pm.Normal(
+                "lp_overall_promo_price_elasticity",
+                mu=0,
+                sigma=1,
+                dims=c.CATEGORY_2,
+            )
+
+            lp_promo_price_sigma = pm.TruncatedNormal(
+                "lp_promo_price_sigma",
+                mu=0,
+                sigma=1,
+                lower=0.00001,
+            )
+
+            lp_product_promo_elasticity_modelled = pm.Normal(
+                "lp_product_promo_elasticity_modelled",
+                mu=0,
+                sigma=1,
+                dims=c.SRC_ORIG_ITEM_NR,
+            )
+
+            lp_product_promo_elasticity_deflection = pm.Deterministic(
+                "lp_product_promo_elasticity_deflection",
+                lp_overall_promo_price_elasticity[self.mapping_tables.product_to_product_category]
+                + lp_promo_price_sigma * lp_product_promo_elasticity_modelled,
+                dims=c.SRC_ORIG_ITEM_NR,
+            )
+
             ####################################
             # Promo Price Elasticity Intercept #
             ####################################
@@ -95,6 +127,38 @@ class ModelAssortment:
                 "product_promo_elasticity_intercept",
                 overall_promo_price_elasticity_intercept[self.mapping_tables.product_to_product_category]
                 + promo_price_sigma_intercept * product_promo_elasticity_modelled_intercept,
+                dims=c.SRC_ORIG_ITEM_NR,
+            )
+
+            #######################################
+            # LP Promo Price Elasticity Intercept #
+            #######################################
+
+            lp_overall_promo_price_elasticity_intercept = pm.Normal(
+                "lp_overall_promo_price_elasticity_intercept",
+                mu=self.priors.intercept_overall_mean,
+                sigma=self.priors.intercept_overall_sd,
+                dims=c.CATEGORY_2,
+            )
+
+            lp_promo_price_sigma_intercept = pm.TruncatedNormal(
+                "lp_promo_price_sigma_intercept",
+                mu=0,
+                sigma=1,
+                lower=0.00001,
+            )
+
+            lp_product_promo_elasticity_modelled_intercept = pm.Normal(
+                "lp_product_promo_elasticity_modelled_intercept",
+                mu=0,
+                sigma=2,
+                dims=c.SRC_ORIG_ITEM_NR,
+            )
+
+            lp_product_promo_elasticity_intercept_deflection = pm.Deterministic(
+                "lp_product_promo_elasticity_intercept_deflection",
+                lp_overall_promo_price_elasticity_intercept[self.mapping_tables.product_to_product_category]
+                + lp_promo_price_sigma_intercept * lp_product_promo_elasticity_modelled_intercept,
                 dims=c.SRC_ORIG_ITEM_NR,
             )
 
@@ -169,10 +233,14 @@ class ModelAssortment:
             mu = (
                 (
                     product_promo_elasticity[self.mapping_tables.observation_to_product]
-                    * pm.math.arcsinh(non_linearity * self.variables.log_promo_depth)  # type: ignore
-                    / non_linearity
+                    + lp_product_promo_elasticity_deflection[self.mapping_tables.observation_to_product]
+                    * self.variables.lp_promotion
                 )
+                * pm.math.arcsinh(non_linearity * self.variables.log_promo_depth)  # type: ignore
+                / non_linearity
                 + product_promo_elasticity_intercept[self.mapping_tables.observation_to_product]
+                + lp_product_promo_elasticity_intercept_deflection[self.mapping_tables.observation_to_product]
+                * self.variables.lp_promotion
                 + pm.math.dot(self.variables.psychological_thresholds, thresholds_parameters)  # type: ignore
                 + pm.math.dot(self.variables.binary_feature_covariates, binary_features)  # type: ignore
             )
@@ -209,6 +277,30 @@ class ModelAssortment:
                     "sigma_elasticity_intercept",
                     mu=0,
                     sigma=promo_price_sigma,
+                    dims=c.CATEGORY_2,
+                ),
+                dims=c.CATEGORY_2,
+            )
+
+            lp_generic_elasticity = pm.Deterministic(  # noqa: F841
+                "lp_generic_elasticity",
+                lp_overall_promo_price_elasticity
+                + pm.Normal(
+                    "lp_sigma_elasticity",
+                    mu=0,
+                    sigma=lp_promo_price_sigma,
+                    dims=c.CATEGORY_2,
+                ),
+                dims=c.CATEGORY_2,
+            )
+
+            lp_generic_intercept = pm.Deterministic(  # noqa: F841
+                "lp_generic_intercept",
+                lp_overall_promo_price_elasticity_intercept
+                + pm.Normal(
+                    "lp_sigma_elasticity_intercept",
+                    mu=0,
+                    sigma=lp_promo_price_sigma_intercept,
                     dims=c.CATEGORY_2,
                 ),
                 dims=c.CATEGORY_2,

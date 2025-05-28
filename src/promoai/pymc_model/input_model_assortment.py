@@ -51,6 +51,7 @@ class InputModelAssortment:
         return VariablesModelAssortment(
             log_uplift=self._pymc_input["LOG_UPLIFT"],
             log_promo_depth=self._pymc_input["LOG_PROMO_DEPTH"],
+            lp_promotion=self._pymc_input["LP_PROMOTION"],
             psychological_thresholds=self._pymc_input["PSYCHOLOGICAL_THRESHOLDS"],
             binary_feature_covariates=self._pymc_input["BINARY_FEATURE_COVARIATES"],
             weight=self._pymc_input["WEIGHT"],
@@ -80,6 +81,7 @@ class InputModelAssortment:
         return SamplerConfigsModel(
             draws=self._model_settings["iter_warmup"],
             tune=self._model_settings["iter_sampling"],
+            target_accept=self._model_settings.get("target_accept", 0.80),
             progressbar="split+stats",
             return_inferencedata=True,
             nuts_sampler_kwargs={"max_treedepth": self._model_settings["max_treedepth"]},
