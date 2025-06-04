@@ -1,52 +1,29 @@
+import hashlib
 from functools import cached_property, reduce
 from operator import or_
-from typing import Optional
 
 import numpy as np
 import pandas as pd
 
 import promoai.columns as c
-from promoai.apt_preprocessing.lia_utils_prep import (
-    _convert_media_placement_list_to_string,
-    _filter_by_time_horizon,
-    _get_latest_promotion_entries_with_deleted_promotions_excluded,
-    _get_renamed_casted_mandatory_columns,
-    _set_default_valid_to_if_missing,
-)
 from promoai.constants import LIDL_PLUS, LP_OFFERS, STANDARD_COUPON
 
 # no requirement to have pyspark installed locally
 try:
     import pyspark.sql.functions as F
     import pyspark.sql.types as T
-    from pyspark.sql import DataFrame
+    from pyspark.sql.functions import col, udf
     from pyspark.sql.session import SparkSession
+    from pyspark.sql.types import StringType
+    from pyspark.sql.window import Window
+
 
 except ImportError:
     pass
 
-# not found: Comment_3, LP VK neu" -> promotionItem_figures_periodFigures_plannedPriceReduction_lPlus
-# comment -> promotionItem_promotionAction_commentAdvertising ?
 
-COLUMNS_OF_INTEREST = {
-    "promotionItem_item_itemNameNat": "ITEM_SHORT_DESC_1",  # Art. Bezeichnung NAT
-    "promotionItem_promotionAction_commentNat": "COMMENT_FULL",  #  "Bemerkung 1"
-    "promotionItem_promotionAction_commentMerchandising1": "Bemerkung WG 1",
-    "promotionItem_promotionAction_commentMerchandising2": "Bemerkung WG 2",
-    "promotionItem_promotionAction_commentMerchandising3": "Bemerkung WG 3",
-    "promotionItem_item_promotionSubDomain_shortDescription": "AKTIONS_CATEGORY",  # "Aktionsunterbereich"
-    "promotionItem_promotionAction_promotionActionPlanning_storePlacement_description": "storePlacement",
-    "promotionItem_promotionAction_flyerPosition": "FLYER_POSITION",
-    "promotionItem_promotionAction_CampaignName": "KAMPAGNE",
-    "promotionItem_figures_periodFigures_salesAmount_lPlus": "LIDL_PLUS_PROGNOSIS",
-    "promotionItem_figures_periodFigures_advertisingWeek": "YEAR_WEEK",
-    "promotionItem_palettFactor": "PACKAGE_BY_PALLET",
-    "promotionItem_figures_periodFigures_amountTotal": "CAMPAIGN_AMOUNT",
-    "promotionItem_figures_periodFigures_plannedPriceReduction_lPlus": "LP billiger %",  # has weird entries
-    "promotionItem_caseSize": "ITEM_BY_PACKAGE",
-    "promotionItem_item_promotionDomain_shortDescription": "promotion_domain",
-    "promotionItem_salesAmountTotal": "CAMPAIGN_AMOUNT_NEW",
-}
+DEFAULT_APT_PROMOTION_LENGTH: int = 7
+
 
 DEFAULT_COLUMNS_TO_KEEP = [
     "SRC_ORIG_ITEM_NR",
@@ -70,6 +47,8 @@ DEFAULT_COLUMNS_TO_KEEP = [
     "CAMPAIGN_TYPE",
     "promotion_domain",
     c.LIDL_PLUS_CATEGORY,
+    "Listungsart",
+    "AKTIONS_CATEGORY",
 ]
 
 
@@ -83,19 +62,20 @@ class AptPreProcessorBase:
         end_date: str,
         binary_feature_conditions: dict[str, str],
         filters_to_apply: dict[str, bool],
-        additional_columns_to_load: Optional[dict[str, str]] = None,
-        extra_columns_to_keep: Optional[list[str]] = None,
+        additional_columns_to_load: dict[str, str] | None = None,
+        extra_columns_to_keep: list[str] | None = None,
         date_input_format: str = "%d.%m.%Y",
-        campaigns_type_to_exclude: Optional[str] = None,
-        amount_columns_to_clean: Optional[list[str]] = None,
-        columns_to_distribute: Optional[list[str]] = None,
+        campaigns_type_to_exclude: str | None = None,
+        amount_columns_to_clean: list[str] | None = None,
+        columns_to_distribute: list[str] | None = None,
         distribute_first_week: float = 0.8,
+        assign_pseudo_item_number: bool = False,
     ) -> None:
         """Inits the instance."""
         self.country = country_short
         self.start_date = start_date
         self.end_date = end_date
-        self.columns_to_load = COLUMNS_OF_INTEREST | (additional_columns_to_load or {})
+        self.columns_to_load = additional_columns_to_load or {}
         self.columns_to_keep = DEFAULT_COLUMNS_TO_KEEP + (extra_columns_to_keep or [])
 
         self.binary_feature_conditions = binary_feature_conditions
@@ -107,6 +87,7 @@ class AptPreProcessorBase:
         self.amount_columns_to_clean = amount_columns_to_clean
         self.columns_to_distribute = columns_to_distribute
         self.distribute_first_week = distribute_first_week
+        self.assign_pseudo_item_number = assign_pseudo_item_number
 
     @property
     def table_path(self):
@@ -118,7 +99,7 @@ class AptPreProcessorBase:
         """Raw apt_data."""
         return self.spark.read.load(self.table_path)
 
-    def _preprocess_spark(self) -> DataFrame:
+    def _preprocess_spark(self):
         """Preprocessing of general apt-data according to SIT-AI feature store definitions.
 
         Returns:
@@ -126,13 +107,25 @@ class AptPreProcessorBase:
         """
 
         data = self.apt_raw
-        data = _get_renamed_casted_mandatory_columns(data, self.columns_to_load)
-        data = _set_default_valid_to_if_missing(data)
+        data = self.get_renamed_casted_mandatory_columns(data)
+        data = self.set_default_valid_to_if_missing(data)
+
+        # Assign pseudo item number in Spark if missing and requested
+        if self.assign_pseudo_item_number:
+
+            def make_pseudo_item_number(name):
+                if name is None or name == "":
+                    name = "empty"
+                return "new_" + hashlib.sha256(str(name).encode()).hexdigest()[:8]
+
+            pseudo_udf = udf(make_pseudo_item_number, StringType())
+            data = data.withColumn("item_number", F.coalesce(col("item_number"), pseudo_udf(col("ITEM_SHORT_DESC_1"))))
+            data = data.filter(F.col("item_number") != "")
 
         if self.filters_to_apply["remove_row_entries_where_column_is_non_nullable"]:
             data = self._remove_row_entries_where_column_is_non_nullable(data)
 
-        data = _filter_by_time_horizon(data, self.start_date, self.end_date)
+        data = data.filter(F.col("valid_from") >= self.start_date).filter(F.col("valid_to") <= self.end_date)
 
         if self.filters_to_apply["filter_discount_price_zero"]:
             data = self._filter_discount_price_zero(data)
@@ -145,28 +138,26 @@ class AptPreProcessorBase:
                 ~(F.upper(F.col("KAMPAGNE")).rlike(self.campaigns_type_to_exclude) | F.col("KAMPAGNE").isNull())
             )
 
-        data = _convert_media_placement_list_to_string(data)
-        data = _get_latest_promotion_entries_with_deleted_promotions_excluded(data)
+        data = data.withColumn("media_placement_list", F.concat_ws(", ", F.col("media_placement_list")))
+        data = self._get_latest_promotion_entries_with_deleted_promotions_excluded(data)
 
         return data
 
-    @staticmethod
-    def _remove_row_entries_where_column_is_non_nullable(data: DataFrame) -> DataFrame:
-        non_nullable_columns = ["item_number", "valid_from", "discount_price"]
+    def _remove_row_entries_where_column_is_non_nullable(self, data):
+        non_nullable_columns = ["valid_from", "discount_price", "item_number"]
         conditions = reduce(or_, [F.col(c).isNull() for c in non_nullable_columns])
-
         return data.filter(~conditions)
 
     @staticmethod
-    def _filter_discount_price_zero(data: DataFrame) -> DataFrame:
+    def _filter_discount_price_zero(data):
         return data.filter(F.col("discount_price").__ne__(0))
 
     @staticmethod
-    def _filter_unit_prognosis_at_least_one(data: DataFrame) -> DataFrame:
+    def _filter_unit_prognosis_at_least_one(data):
         return data.filter(F.col("CAMPAIGN_AMOUNT").__gt__(1))
 
     @staticmethod
-    def _add_lidl_plus_category(df: pd.DataFrame) -> pd.DataFrame:
+    def _add_lidl_plus_category(df):
         """Adds the LIDL_PLUS_CATEGORY column to the dataframe."""
 
         assert c.CAMPAIGN_TYPE in df.columns, f"{c.CAMPAIGN_TYPE} is a required column"
@@ -183,7 +174,7 @@ class AptPreProcessorBase:
 
         return df
 
-    def _add_binary_features(self, df: DataFrame) -> DataFrame:
+    def _add_binary_features(self, df):
         """Adds binary features 'GABLE', 'TV', 'BILLBOARD' and 'PAGE_ONE' to preprocessed apt-data.
 
         This method might be overwritten by a subclass to accommodate for country specific entries.
@@ -195,20 +186,30 @@ class AptPreProcessorBase:
         return df
 
     @cached_property
-    def apt_preprocessed(self) -> DataFrame:
+    def apt_preprocessed(self):
         """Preprocessed apt_data."""
         return self._preprocess_spark()
 
-    def _pandas_preprocessing(self) -> pd.DataFrame:
+    def _pandas_preprocessing(self):
         """Preprocessing functions that are performed in pandas"""
 
-        df = self.apt_preprocessed.withColumns(
-            {
-                "PRICE": F.col("default_price").cast(T.FloatType()),
-                "PROMO_PRICE": F.col("discount_price").cast(T.FloatType()),
-                "SRC_ORIG_ITEM_NR": F.col("item_number").cast(T.IntegerType()).cast(T.StringType()),
-            }
-        ).toPandas()
+        def clean_item_number(value):
+            try:
+                value_str = str(value)
+                fval = float(value_str)
+                # If the numeric value is an integer, return it as string of int, else keep as string
+                return str(int(fval)) if fval.is_integer() else value_str
+            except Exception:
+                return str(value)
+
+        clean_item_number_udf = udf(clean_item_number, StringType())
+
+        df = (
+            self.apt_preprocessed.withColumn("SRC_ORIG_ITEM_NR", clean_item_number_udf(F.col("item_number")))
+            .withColumn("PRICE", F.col("default_price").cast(T.FloatType()))
+            .withColumn("PROMO_PRICE", F.col("discount_price").cast(T.FloatType()))
+            .toPandas()
+        )
 
         df["FIRST_PROMO_DAY"] = pd.to_datetime(df["valid_from"])
         df["LAST_PROMO_DAY"] = pd.to_datetime(df["valid_to"])
@@ -299,6 +300,144 @@ class AptPreProcessorBase:
         return df[self.columns_to_keep + list(self.binary_feature_conditions.keys())].reset_index(drop=True)
 
     @cached_property
-    def apt_promoai_pd(self) -> pd.DataFrame:
+    def apt_promoai_pd(self):
         """Export prepared apt-data to Pandas."""
         return self._pandas_preprocessing()
+
+    def _get_latest_promotion_entries_with_deleted_promotions_excluded(self, data):
+        # NOTE: promotion id is not unique in a few cases, so we need to add valid_from to the partitionBy clause
+        data = data.filter(F.col("deleted_at").isNull())
+
+        def _get_last_row(df):
+            # NOTE: long running promotions make this logic more complicated
+            inner = (
+                df.withColumn(
+                    "_row_number",
+                    F.row_number().over(
+                        Window.partitionBy(["promotion_id"]).orderBy(F.desc("dm_at"), F.desc("source_loaded_at"))
+                    ),
+                )
+                .filter(F.col("_row_number") == 1)[["promotion_id", "dm_at", "source_loaded_at"]]
+                .dropDuplicates()
+                .join(df, on=["promotion_id", "dm_at", "source_loaded_at"])
+                .groupBy(["promotion_id", "dm_at", "source_loaded_at"])
+                .agg({"valid_from": "min", "valid_to": "max"})
+                .withColumnRenamed("min(valid_from)", "valid_from")
+                .withColumnRenamed("max(valid_to)", "valid_to")
+            )
+
+            return (
+                df.drop("valid_from", "valid_to")
+                .join(inner, on=["promotion_id", "dm_at", "source_loaded_at"])
+                .withColumn(
+                    "_row_number",
+                    F.row_number().over(
+                        Window.partitionBy(["promotion_id"]).orderBy(F.desc("dm_at"), F.desc("source_loaded_at"))
+                    ),
+                )
+                .filter(F.col("_row_number") == 1)
+                .drop("_row_number")
+            )
+
+        media_types = ["INT", "NAT"]
+        media_data = [
+            _get_last_row(data.filter(F.col("media_placement_type") == media_type)).select(
+                F.col("promotion_id"),
+                F.col("valid_from"),
+                F.col("media_placement_list").alias(f"media_placement_{media_type}"),
+            )
+            for media_type in media_types
+        ]
+
+        data = _get_last_row(data.drop("media_placement_list"))
+
+        for current in media_data:
+            data = data.join(current, on=["promotion_id", "valid_from"], how="left")
+
+        return data
+
+    def get_renamed_casted_mandatory_columns(self, data):
+        """
+        Select relevant columns from promotionitem DataFrame and rename and cast them.
+
+        Args:
+            data: promotion data
+            additional_columns (None | list[str]): additional columns to be included in final dataframe
+
+        Returns:
+            A DataFrame of promotion data containing only mandatory and additional columns
+
+        """
+
+        data_out = data.select(
+            F.col("country_code"),
+            F.col("promotionItem_promotionItemId").alias("promotion_id").cast(T.LongType()),
+            F.col("promotionItem_item_itemNumber").alias("item_number").cast(T.IntegerType()),
+            F.col("promotionItem_promotionAction_validFrom").cast(T.DateType()).alias("valid_from"),
+            F.col("promotionItem_promotionAction_promotionActionPlanning_actionPrice_validTo")
+            .cast(T.DateType())
+            .alias("valid_to"),
+            F.col("promotionItem_item_sellingPrice_price_amount").alias("default_price").cast(T.DecimalType(18, 5)),
+            F.col("promotionItem_item_sellingPrice_price_currency").alias("selling_currency"),
+            F.col("promotionItem_promotionAction_promotionActionPlanning_actionPrice_sellingPrice_amount")
+            .alias("discount_price")
+            .cast(T.DecimalType(18, 5)),
+            F.col("promotionItem_promotionAction_promotionActionPlanning_actionPrice_sellingPrice_currency").alias(
+                "discount_currency"
+            ),
+            F.col("promotionItem_dmlType").alias("dml_type"),
+            F.col("promotionItem_updateInfo_date0").alias("dm_at"),
+            F.col(
+                "promotionItem_promotionAction_promotionActionPlanning_advertisingMedia_description_distinct_set"
+            ).alias("media_placement_list"),
+            F.col("promotionItem_promotionAction_promotionActionPlanning_advertisingMedia_type0").alias(
+                "media_placement_type"
+            ),
+            F.col("loaded_at").alias("source_loaded_at"),
+            F.col("deleted_at"),
+            F.col("promotionItem_item_itemNameNat").alias("ITEM_SHORT_DESC_1"),
+            F.col("promotionItem_promotionAction_commentNat").alias("COMMENT_FULL"),
+            F.col("promotionItem_promotionAction_commentMerchandising1").alias("Bemerkung WG 1"),
+            F.col("promotionItem_promotionAction_commentMerchandising2").alias("Bemerkung WG 2"),
+            F.col("promotionItem_promotionAction_commentMerchandising3").alias("Bemerkung WG 3"),
+            F.col("promotionItem_item_promotionSubDomain_shortDescription").alias("AKTIONS_CATEGORY"),
+            F.col("promotionItem_promotionAction_promotionActionPlanning_storePlacement_description").alias(
+                "storePlacement"
+            ),
+            F.col("promotionItem_promotionAction_flyerPosition").alias("FLYER_POSITION"),
+            F.col("promotionItem_promotionAction_CampaignName").alias("KAMPAGNE"),
+            F.col("promotionItem_figures_periodFigures_salesAmount_lPlus").alias("LIDL_PLUS_PROGNOSIS"),
+            F.col("promotionItem_figures_periodFigures_advertisingWeek").alias("YEAR_WEEK"),
+            F.col("promotionItem_palettFactor").alias("PACKAGE_BY_PALLET"),
+            F.col("promotionItem_figures_periodFigures_amountTotal").alias("CAMPAIGN_AMOUNT"),
+            F.col("promotionItem_figures_periodFigures_plannedPriceReduction_lPlus").alias("LP billiger %"),
+            F.col("promotionItem_caseSize").alias("ITEM_BY_PACKAGE"),
+            F.col("promotionItem_item_promotionDomain_shortDescription").alias("promotion_domain"),
+            F.col("promotionItem_salesAmountTotal").alias("CAMPAIGN_AMOUNT_NEW"),
+            F.col("promotionItem_item_itemStoreGroup_listType_value").alias("Listungsart"),
+            **self.columns_to_load,
+        )
+
+        return data_out
+
+    def set_default_valid_to_if_missing(self, data):
+        """
+        Impute end date of a promotion if it is not present. By APT default this equals 7 days.
+
+        Args:
+            data: promotion data
+
+        Returns:
+            A DataFrame of promotion data with imputed valid_to values
+
+        """
+        has_missing_valid_to_date = F.col("valid_to").isNull()
+        has_valid_from_date = ~F.col("valid_from").isNull()
+        add_default_valid_to_date = F.date_add(F.col("valid_from"), DEFAULT_APT_PROMOTION_LENGTH - 1)
+
+        return data.withColumn(
+            "valid_to",
+            F.when(has_valid_from_date & has_missing_valid_to_date, add_default_valid_to_date).otherwise(
+                F.col("valid_to")
+            ),
+        )

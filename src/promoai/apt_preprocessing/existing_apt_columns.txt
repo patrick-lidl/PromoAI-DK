@@ -1,0 +1,72 @@
+Promotionitem AIFS Data Read.
+
+Description: This package processes raw promotionitem data to represent the state it will be
+served in the feature store in the future.
+
+Usage: Call the function extract_from_raw_promotionitem() on a promotionitem dataframe, with the start and
+end dates for thetimeframe you are interested in (Format: "YYYY-MM-DD").
+To get all relevant columns for your use case check the list below for the promotionitem columns and their APT
+equivalents.
+
+The possible promotionitem column names you can pass to the additional columns argument listed below.
+Disclaimer: The following columns may or may not be in use for your country
+
+promotionitem column name: APT column name
+----------------------------------------------------------------------------------------------
+promotionItem_figures_periodFigures_advertisingWeek: WT,
+promotionItem_item_promotionDomain_shortDescription: Aktionsbereich,
+promotionItem_item_promotionSubDomain_shortDescription: Aktionsunterbereich,
+promotionItem_item_itemStoreGroup_listType_value: Listungsart,
+promotionItem_promotionAction_pictureNumber: Bild,
+promotionItem_promotionAction_promotionTypeInt: Aktionsart INT,
+promotionItem_promotionAction_promotionTypeNat: Aktionsart NAT,
+promotionItem_promotionAction_advertisingDays: Anz. Tage,
+promotionItem_item_itemNumberOld: Art. Nr. alt,
+promotionItem_item_brandName: Marke,
+promotionItem_item_itemNameInt: Art. Bezeichnung DE,
+promotionItem_item_itemNameNat: Art. Bezeichnung NAT,
+promotionItem_item_bundleSize_amount: Ø Geb. Größe,
+promotionItem_item_bundleSize_unit: Geb.Einheit,
+promotionItem_item_itemGroup_subGroupNumber: UWG,
+promotionItem_item_itemGroup_itemFamilyNumber: AF,
+promotionItem_promotionAction_themeNumberNat: Thema Nr.,
+promotionItem_promotionAction_themeNat: Thema,
+promotionItem_figures_periodFigures_amountTotal: Menge,
+promotionItem_figures_periodFigures_numberOfPallets_total: Anz. Pal.,
+promotionItem_figures_periodFigures_piecesPerStore_total: Stk./Fil.,
+promotionItem_figures_periodFigures_casesPerStore_total: Kol./Fil.,
+promotionItem_figures_periodFigures_priceDifferencePercentage_total: billiger %,
+promotionItem_figures_periodFigures_plannedTurnoverAction_total: Umsatz op. Plan neu,
+promotionItem_figures_periodFigures_plannedPriceReduction_total: PV op. Plan,
+promotionItem_promotionAction_flyerPosition: Pos. HZ,
+promotionItem_promotionAction_commentNat: Bemerkung 1,
+promotionItem_promotionAction_additionalCosts: sonstige Abgaben,
+promotionItem_promotionAction_promotionPayments: Aktionsvergütung,
+promotionItem_promotionAction_promotionActionPlanning_actionPrice_comment: VK Bemerkung,
+promotionItem_promotionAction_commentAdvertising: Bemerkung Werbung,
+promotionItem_promotionAction_promotionActionPlanning_storePlacement_description: Filialplatzierung NAT,
+promotionItem_promotionAction_commentMerchandising1: Bemerkung WG 1,
+promotionItem_promotionAction_commentMerchandising2: Bemerkung WG 2,
+promotionItem_promotionAction_commentMerchandising3: Bemerkung WG 3,
+promotionItem_figures_periodFigures_plannedTurnoverDifference_total: ∆ Umsatz op. Plan,
+promotionItem_figures_periodFigures_palletsPerStore_total: Pal./Fil.,
+promotionItem_promotionPlanning_salesPlanning_isWriteoff: Abschrift,
+promotionItem_promotionPlanning_salesPlanning_salesQuota: Abverkaufsquote (%),
+promotionItem_promotionPlanning_salesPlanning_reductionAmount: PV/Abschrift-Menge,
+promotionItem_figures_periodFigures_salesAmount_lPlus: LP Menge,
+promotionItem_figures_periodFigures_piecesPerStore_lPlus: LP Stk./Fil.,
+promotionItem_figures_periodFigures_casesPerStore_lPlus: LP Kol./Fil.,
+promotionItem_figures_periodFigures_numberOfPallets_lPlus: LP Pal./Fil.,
+promotionItem_figures_periodFigures_plannedPriceReduction_lPlus: LP billiger %,
+promotionItem_figures_periodFigures_plannedTurnoverAction_lPlus: LP Umsatz op. Plan neu,
+promotionItem_figures_periodFigures_plannedTurnoverDifference_lPlus: LP ∆ Umsatz op. Plan,
+promotionItem_figures_periodFigures_plannedProfitAction_lPlus: LP Rohertrag op. Plan neu,
+promotionItem_item_isCatalogueItem: Katalog-Artikel,
+promotionItem_item_sortCaseItemNumber: SK Art. Nr.,
+promotionItem_item_isItemNumberWawiConfirmed: Freigabe ArtNr WaWi,
+promotionItem_hasRegionalization: Regionalisiert,
+promotionItem_promotionEndWeek: Aktionsdauer (bis Woche),
+promotionItem_palettFactor: PF,
+promotionItem_caseSize: KI,
+promotionItem_figures_periodFigures_promotionWeek: Stand,
+promotionItem_promotionAction_CampaignName: Kampagne
