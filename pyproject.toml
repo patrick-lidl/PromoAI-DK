@@ -1,13 +1,13 @@
 [project]
-authors = [
-    { name = "Felix Martinsson", email = "<felix.martinsson@lidl.se>" },
-    { name = "Eric Henri Fischer ", email = "<eric_henri.fischer@lidl.com>" },
-    { name = "Ingo Rues", email = "<ingo.rues@lidl.com>" },
-]
 name = "promoai"
-version = "5.2.3"
+version = "6.0.0"
+authors = [
+    { name = "Felix Martinsson", email = "felix.martinsson@lidl.se" },
+    { name = "Eric Henri Fischer ", email = "eric_henri.fischer@lidl.com" },
+    { name = "Ingo Rues", email = "ingo.rues@lidl.com" },
+]
 description = ""
-license = "Proprietary"
+license = { text = "Proprietary" }
 requires-python = ">=3.10, <=3.12"
 dependencies = [
     "pandas[excel,pyarrow] (>=2.2.3,<3.0.0)",
@@ -27,36 +27,37 @@ training = [
 ]
 infrastructure = ["infrastructure_api>=4.1.1"]
 
-[tool.poetry]
-packages = [{ include = "promoai", from = "src" }]
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
+[tool.hatch.build.targets.wheel]
+packages = ["src/promoai"]
 
-[tool.poetry.group.dev.dependencies]
-ruff = "^0.9.10"
-mypy = "^1.15.0"
-nbformat = "^5.10.4"
-pytest = "^8.3.5"
-pandas-stubs = "^2.2.3.250308"
-pre-commit = "^4.1.0"
-types-pyyaml = "^6.0.12.20241230"
+[dependency-groups]
+dev = [
+    "mypy>=1.15.0",
+    "nbformat>=5.10.4",
+    "pandas-stubs>=2.2.3.250308",
+    "pre-commit>=4.2.0",
+    "pytest>=8.3.5",
+    "ruff>=0.11.8",
+    "types-pyyaml>=6.0.12.20250402",
+]
+
+[[tool.uv.index]]
+name = "jfrog-cop"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple"
+publish-url = "https://schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/"
+
+[[tool.uv.index]]
+name = "jfrog"
+url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
+default = true
+
 
 [tool.pyright]
 include = ["promoai"]
-
-[[tool.poetry.source]]
-name = "jfrog-cop"
-url = "https://schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple"
-priority = "supplemental"
-
-[[tool.poetry.source]]
-name = "jfrog"
-url = "https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple"
-priority = "primary"
-
-
-[build-system]
-requires = ["poetry-core>=2.0.0,<3.0.0"]
-build-backend = "poetry.core.masonry.api"
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -69,8 +70,8 @@ ignore_missing_imports = true
 # Same as Black.
 line-length = 120
 
-# Assume Python 3.12.
-target-version = "py312"
+# Assume Python 3.11.
+target-version = "py311"
 
 src = ["src"]
 

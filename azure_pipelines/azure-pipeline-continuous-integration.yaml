@@ -31,7 +31,7 @@ resources:
   containers:
     - container: uapc-base
       image: schwarzit-xx-sit-uapc-plf-public-docker-local.jfrog.io/uapc-project:v0.5.0
-      endpoint: uapc-sc-dcr_plf-public
+      endpoint: uapc-platform-docker-shared
 
 stages:
   - template: init.yaml
@@ -73,17 +73,33 @@ stages:
                     echo "##vso[task.prependpath]$(pwd)/prj-venv/bin"
                   displayName: "Create python venv and prepend path"
                 - bash: |
-                    python -m pip install --upgrade pip && python -m pip install pre-commit pytest poetry poetry-plugin-export
-
+                    python -m pip install --upgrade pip && python -m pip install pre-commit pytest uv
                   env:
                     PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
                   displayName: "install dependencies"
 
                 - bash: |
-                    poetry export --all-extras -f requirements.txt --without-hashes | tail -n +4 > requirements.txt && python -m pip install -r requirements.txt && python -m pip install --no-deps -e .
+                    # check if uv.lock exists
+                    if [ -f "uv.lock" ]; then
+                    # check if uv.lock is still valid (https://github.com/astral-sh/uv/issues/7639)
+                          if uv lock --locked --offline; then
+                            echo "uv.lock is compatible."
+                          else
+                            echo "uv.lock is not compatible or another error occurred. Recreating lock"
+                            uv lock --upgrade
+                          fi
+                        else
+                          echo "uv.lock not found, creating it"
+                          uv lock --upgrade
+                        fi
+                    uv export --no-hashes --format requirements.txt --all-extras --no-annotate > requirements.txt && python -m pip install -r requirements.txt
                   env:
                     PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
                     PIP_EXTRA_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple
+                    UV_INDEX_JFROG_USERNAME: $(artifactoryUser)
+                    UV_INDEX_JFROG_PASSWORD: $(artifactoryApiKey)
+                    UV_INDEX_JFROG_COP_USERNAME: $(artifactoryUser)
+                    UV_INDEX_JFROG_COP_PASSWORD: $(artifactoryApiKey)
 
                   displayName: "Install module dependencies"
 

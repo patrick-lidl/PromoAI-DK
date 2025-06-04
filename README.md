@@ -30,7 +30,7 @@ After this setup, you can run the promoai jobs either manually or schedule it to
 
 ### 0. Create Azure Blob Storage Container named "promoai" in your Azure Storage Account of your cdsp project in all stages dev, qas, prod
 
-### 1. Enable Docker Repo + Databricks Contaner Services
+### 1. Enable Docker Repo + Databricks Container Services
 
 - (if you already have a docker repo, skip this step): get access to docker repo for your cdsp workspace, please reach out to your CoP Platform contacts, so they can create a NSR it4you ticket for you. 
 - a workspace admin (usually DnA NAT lead) then needs to activate the custom docker image support in databricks as follows:
@@ -66,7 +66,6 @@ your own repo and place it at **root level**. It should look like this: <br/>
 |_ ...   <br/>
 Push the changes to the remote repo and then clone your repo into your databricks workspace.
 
-_Be aware, that your project needs a valid pyproject.toml and a compatible poetry.lock file to have the pipelines working as intended._
 
 ### 3. Change yaml files to fit your country/conditions
 
@@ -193,55 +192,33 @@ To make development easier, it makes sense to setup the pipeline locally. Note t
 1. Clone repo (either your own repo if you just want to execute the pipeline or this repo if you want to contribute to
 the promoai package)
 2. Copy country folder to root just like on databricks.
-3. Make sure you have the correct python version installed according to pyproject.toml. If not, install from  https://www.python.org/
-4. Install [poetry](https://confluence.schwarz/display/AN/Poetry) if not already done.
-5. **Add jfrog credentials in poetry configuration** to install packages from our general schwarz repo and cop repo.
-Replace USERNAME and PASSWORD by jfrog username and password, which you create in [Jfrog UI](https://schwarzit.jfrog.io/ui/packages). Username is your windows/mac user and password is the API key that you obtain as follows: "welcome, <user>" -> "edit profile "-> "Generate an Identity Token"
-```
-poetry config http-basic.jfrog-cop USERNAME
-```
-You will be prompted for your PASSWORD afterwards.
-```
-poetry config http-basic.jfrog USERNAME
-```
-You will be prompted for your PASSWORD afterwards.
+3. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) if not already done.
+4. **Add jfrog credentials in uv configuration** to install packages from our general schwarz repo and cop repo.<br> Create a ~/.netrc and add the following.
+Replace USERNAME and JFROG_TOKEN by username and password, which you create in [Jfrog UI](https://schwarzit.jfrog.io/ui/packages). Username is your windows/mac user and password is the API key that you obtain as follows: "welcome, <user>" -> "edit profile "-> "Generate an Identity Token"
 
-- **Potential issue:**
-If you receive an error message that the password cannot be saved in the keyring, the following steps will probably help you:
-  - run ```python -c "import keyring.util.platform_; print(keyring.util.platform_.config_root())"```
-  - If not already existing: create a folder "python_keyring" in the path that was displayed in the previous step (probably: */Users/username/.config/python_keyring*)
-  - create a file "keyring.cfg" in that folder and put the following content in:
-
+```sh
+machine schwarzit.jfrog.io
+    login <USERNAME>
+    password <JFROG_TOKEN>
 ```
-[backend]
-default-keyring=keyring.backends.fail.Keyring
-```
-Now your poetry config should contain your credentials. You can verify that by running 'poetry config' and opening the displayed {path}/auth.toml
 
-6. Check conda config
+5. Check conda config
 If you have anaconda installed on your laptop, make sure its base env is not activated by default to prevent interferences with venv:
 
 ```
 conda config --set auto_activate_base false
 ```
 
-7. Create and activate a virtual environment
+6. Create and activate a virtual environment
  Make sure you use the correct python version interpreter for this step as the python version in the venv will be the
 same.
 ```
-/opt/homebrew/opt/python@3.10/bin/pydoc3.10 -m venv .venv
+uv sync
 source .venv/bin/activate
-```
-
-8. Install dependencies:
-```
-pip install -U pip
-poetry config virtualenvs.create false  # since we already created the virtual env ourselves
-poetry install
 pre-commit install
 ```
 
-9. Adjust the environment variables in .env example file provided in this repo (azure, snowflake, databricks, jfrog)
+7. Adjust the environment variables in .env example file provided in this repo (azure, snowflake, databricks, jfrog)
    - azure IDs, azure secret and snowflake credentials can be accessed from azure portal in the key vault
    - [jfrog](https://schwarzit.jfrog.io/ui/login/): ARTIFACTORY_USER is your windows/mac user and the ARTIFACTORY_API_KEY can you obtain as follows: "welcome, <user>" -> "edit profile "-> "Generate an Identity Token"
 
@@ -271,7 +248,6 @@ Go to config/pipelines/Promo.yml and add them to the list of binary features and
 
 ## What if promotions span over more than one calendar week?
 As of January, 23rd, this feature is currently in preview and will be released soon.
-
 
 # Misc
 

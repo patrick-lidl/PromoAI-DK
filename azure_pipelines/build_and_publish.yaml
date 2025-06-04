@@ -12,7 +12,7 @@ resources:
   containers:
     - container: uapc-base
       image: "schwarzit-xx-sit-uapc-plf-public-docker-local.jfrog.io/uapc-project:v0.6.0"
-      endpoint: uapc-sc-dcr_plf-public
+      endpoint: uapc-platform-docker-shared
 
 variables:
   - name: projectId
@@ -24,7 +24,7 @@ variables:
   - name: deploymentStageShort
     value: e
   - name: pythonVersion
-    value: 3.10
+    value: 3.11
 
 stages:
   - template: init.yaml
@@ -43,29 +43,29 @@ stages:
           artifactoryUser: $[ stageDependencies.init.labels_and_credentials.outputs['credentials.artifactoryUser'] ]
           artifactoryApiKey: $[ stageDependencies.init.labels_and_credentials.outputs['credentials.artifactoryApiKey'] ]
         steps:
-        - bash: |
-            # Replacement for 'UsePythonVersion'. Creates a venv and adds it's path to the $PATH for future tasks
-            python$(pythonVersion) -m venv prj-venv &&
-            echo "##vso[task.prependpath]$(pwd)/prj-venv/bin"
-          displayName: 'Create python venv and prepend path'
-        - bash: |
-            set -ux
-            python -m pip install --upgrade pip wheel setuptools
-          env:
-            PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
-            PIP_EXTRA_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/$(projectCountry)-sit-uapc-$(projectId)-pypi-local/simple
-          displayName: "Updating pip, setuptools and installing poetry"
-        - bash: |
-            set -ux
-            pip install poetry
-            poetry config repositories.jfrog https://schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
-            poetry config http-basic.jfrog $(artifactoryUser) $(artifactoryApiKey)
-            poetry config repositories.$(projectId) https://schwarzit.jfrog.io/artifactory/api/pypi/$(projectCountry)-sit-uapc-$(projectId)-pypi-local
-            poetry config http-basic.$(projectId) $(artifactoryUser) $(artifactoryApiKey)
-            poetry build
-            poetry publish --skip-existing -r $(projectId)
-          env:
-            PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
-            PIP_EXTRA_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/$(projectCountry)-sit-uapc-$(projectId)-pypi-local/simple
+          - bash: |
+              # Replacement for 'UsePythonVersion'. Creates a venv and adds it's path to the $PATH for future tasks
+              python$(pythonVersion) -m venv prj-venv &&
+              echo "##vso[task.prependpath]$(pwd)/prj-venv/bin"
+            displayName: "Create python venv and prepend path"
+          - bash: |
+              set -ux
+              python -m pip install --upgrade pip wheel setuptools
+              pip install uv
+            env:
+              PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
+              PIP_EXTRA_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/$(projectCountry)-sit-uapc-$(projectId)-pypi-local/simple
+            displayName: "Updating pip, setuptools and installing uv"
+          - bash: |
+              set -ux
+              uv build
+              uv publish --index jfrog-cop --username=${ARTIFACTORY_USER} --password=${ARTIFACTORY_API_KEY}
+            env:
+              ARTIFACTORY_USER: $(artifactoryUser)
+              ARTIFACTORY_API_KEY: $(artifactoryApiKey)
+              UV_INDEX_JFROG_USERNAME: $(artifactoryUser)
+              UV_INDEX_JFROG_PASSWORD: $(artifactoryApiKey)
+              UV_INDEX_JFROG_COP_USERNAME: $(artifactoryUser)
+              UV_INDEX_JFROG_COP_PASSWORD: $(artifactoryApiKey)
 
-          displayName: "building and publishing package"
+            displayName: "building and publishing package"

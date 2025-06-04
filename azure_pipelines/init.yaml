@@ -27,7 +27,7 @@ stages:
             name: credentials
             displayName: Get Credentials
             inputs:
-              azureSubscription: uapc-sc-arm_$(deploymentStageShort)-prj-$(projectId)
+              azureSubscription: uapc-$(deploymentStageShort)-azure-resource-manager
               scriptType: bash
               scriptLocation: inlineScript
               inlineScript: |
