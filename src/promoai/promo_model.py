@@ -347,6 +347,7 @@ class PromoModel:
     def predict(
         self,
         df: DataFrame,
+        cap_by_apt_amount: bool = True,        
         predict_quantiles: bool = False,
         lower_interval: float = 0.1,
         upper_interval: float = 0.9,
@@ -357,6 +358,7 @@ class PromoModel:
         """
         return predict(
             df=df,
+            cap_by_apt_amount=cap_by_apt_amount,
             predict_quantiles=predict_quantiles,
             lower_interval=lower_interval,
             upper_interval=upper_interval,

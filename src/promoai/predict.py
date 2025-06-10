@@ -60,6 +60,7 @@ def predict(
     non_promo_price_in_out: DataFrame,
     non_linearity: DataFrame,
     promo_potential_purchases_curve_by_category_days: DataFrame,
+    cap_by_apt_amount: bool = True,
     predict_quantiles: bool = False,
     lower_interval: float = 0.1,
     upper_interval: float = 0.9,
@@ -218,7 +219,8 @@ def predict(
 
     out[c.PURCHASES_PROMO] = out[c.BASELINE] * out[c.UPLIFT]
 
-    out = cap_prediction_by_campaign_amount(out)
+    if cap_by_apt_amount:
+        out = cap_prediction_by_campaign_amount(out)
     out = aggregate_to_quantiles(out, predict_quantiles, lower_interval, upper_interval)
 
     out = out[[c.DATE, c.SRC_ORIG_ITEM_NR, c.PROMO_PRICE, c.PURCHASES_PROMO, c.BASELINE, c.QUANTILE, c.UPLIFT]]
