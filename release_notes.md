@@ -5,6 +5,7 @@
 ### Features
 
 - Added artifacts to mlflow logging to contiuously track model performance
+- Added evaluation for additional optional dependencies
 
 ### Documentation
 
