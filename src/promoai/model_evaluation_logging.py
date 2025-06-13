@@ -1,6 +1,6 @@
 import io
 import logging
-from typing import Callable
+from typing import Callable, Protocol
 
 import matplotlib.pyplot as plt
 import mlflow
@@ -9,6 +9,7 @@ import pandas as pd
 import seaborn as sns
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from pandas.api.types import is_categorical_dtype  # type: ignore
 from pandas.core.api import DataFrame
 from PIL import Image
 
@@ -16,9 +17,17 @@ import promoai.columns as c
 from promoai.constants import ASSORTMENT, IN_OUT, LIDL_PLUS, NORMAL
 
 
+class PlotCallback(Protocol):
+    def __call__(self, df: DataFrame, ax: Axes) -> Axes: ...
+
+
+class AxesCallback(Protocol):
+    def __call__(self, ax: Axes, title: str, is_last_row: bool, is_last_col: bool) -> None: ...
+
+
 def log_model_results(func: Callable):
-    def wrapper(self, *args, **kwargs):
-        df_eval = func(self, *args, **kwargs)
+    def wrapper(*args, **kwargs):
+        df_eval = func(*args, **kwargs)
 
         if not isinstance(df_eval, DataFrame):
             logging.warning("Logging model results only works, if return is of type DataFrame")
@@ -42,8 +51,8 @@ def log_output_to_mlflow(key: str):
     """
 
     def decorator(func):
-        def wrapper(self, *args, **kwargs):
-            result = func(self, *args, **kwargs)
+        def wrapper(*args, **kwargs):
+            result = func(*args, **kwargs)
 
             active_run = mlflow.active_run()
             if not active_run:
@@ -62,7 +71,7 @@ def log_output_to_mlflow(key: str):
                 mlflow.log_image(Image.open(img_buffer), key)
             else:
                 # no other types implemented yet, feel free to add more
-                print("No fitting type to log")
+                logging.info("No fitting type to log")
                 pass
             return result
 
@@ -83,7 +92,7 @@ class ModelEvaluation:
 
     def __init__(self, df: DataFrame, training_cutoff: int | None = 12) -> None:
         self._df = df
-        # Should be in sync with the forecasting horizon the model is used for .
+        # Should be in sync with the forecasting horizon the model is used for
         # Since the purchasing department plans ~12 weeks into the future,
         # it currently defaults to 12
         self._training_cutoff = training_cutoff
@@ -91,14 +100,12 @@ class ModelEvaluation:
     @property
     def df_eval(self) -> DataFrame:
         df = (
-            self._df
-            # Planning usually max 12 weeks in future
-            .query(
+            self._df.query(
                 f"WEEK_SINCE_TRAINING <= {self._training_cutoff}" if self._training_cutoff else "index == index"
             ).copy()  # avoid updates on slice of df
         )
 
-        # use categorical column for easier handling in plots, etc.
+        # use categorical column for easier handling in plots, like sorting
         df[c.CATEGORY_1] = pd.Categorical(
             df[c.CATEGORY_1], categories=df[c.CATEGORY_1].sort_values().unique(), ordered=True
         )
@@ -136,6 +143,10 @@ class ModelEvaluation:
 
     @property
     def color_pallets(self) -> dict[str, dict[str, str]]:
+        """The downside of explicitly defining the color pallet is an error for new values.
+
+        However, I want to explicitly control the color mapping, therefore keep it like this.
+        """
         return {
             "CAMPAIGN_TYPE": {
                 NORMAL: "#015AA2",
@@ -174,10 +185,10 @@ class ModelEvaluation:
             dim2=None,
             fn_plot=fn_plot,
             fn_axes=fn_axes,
+            subplots_kws={"sharex": True},
         )
 
-    @log_output_to_mlflow("ape_boxplot_by_prognosis_type.png")
-    def _ape_boxplot_by_prognosis_type(self) -> Figure:
+    def _ape_boxplot_by_prognosis_type(self) -> None:
         _PROGNOSIS_TYPE = "PROGNOSIS_TYPE"
         _APE = "APE"
 
@@ -196,7 +207,7 @@ class ModelEvaluation:
 
             return df
 
-        def fn_plot(df: DataFrame, ax: Axes, *args, **kwargs):
+        def fn_plot(df: DataFrame, ax: Axes, *args, **kwargs) -> Axes:
             return sns.boxplot(
                 data=df,
                 ax=ax,
@@ -215,13 +226,30 @@ class ModelEvaluation:
             ax.tick_params(axis="x", labelrotation=-45)
             ax.legend(title="PROGNOSIS TYPE")
 
-        return self._create_grid_plots(
-            df=melt_df(self.df_potential_purchases),
-            dim1=c.CATEGORY_1,
-            dim2=c.CAMPAIGN_TYPE,
-            fn_plot=fn_plot,
-            fn_axes=fn_axes,
-        )
+        @log_output_to_mlflow("ape_boxplot_by_prognosis_type_potential_purchases.png")
+        def potential_purchases():
+            return self._create_grid_plots(
+                df=melt_df(self.df_potential_purchases),
+                dim1=c.CATEGORY_1,
+                dim2=c.CAMPAIGN_TYPE,
+                fn_plot=fn_plot,
+                fn_axes=fn_axes,
+                subplots_kws={"sharex": True},
+            )
+
+        @log_output_to_mlflow("ape_boxplot_by_prognosis_type_purchases.png")
+        def purchases():
+            return self._create_grid_plots(
+                df=melt_df(self.df_actual_purchases),
+                dim1=c.CATEGORY_1,
+                dim2=c.CAMPAIGN_TYPE,
+                fn_plot=fn_plot,
+                fn_axes=fn_axes,
+                subplots_kws={"sharex": True},
+            )
+
+        potential_purchases()
+        purchases()
 
     @log_output_to_mlflow("model_bias_per_category_1.png")
     def _model_bias_by_category(self) -> Figure:
@@ -243,8 +271,8 @@ class ModelEvaluation:
             ax.set_ylabel("")
             ax.set_xlim((-100, 500))
 
-        return ModelEvaluation._create_grid_plots(
-            df=self.df_potential_purchases.copy(),
+        return self._create_grid_plots(
+            df=self.df_potential_purchases,
             dim1=c.CATEGORY_1,
             dim2=c.CAMPAIGN_TYPE,
             fn_plot=fn_plot,
@@ -259,29 +287,31 @@ class ModelEvaluation:
             _DIMENSIONS, ascending=[False, True, True, True]
         )
 
-    @log_output_to_mlflow("error_over_time_assortment.png")
-    def _error_over_time_assortment(self) -> Figure:
+    def _error_over_time(self) -> None:
         _DIMENSIONS = [c.TRAIN_DATE, c.WEEK_SINCE_TRAINING, c.CAMPAIGN_TYPE, c.CATEGORY_2]
 
-        df = self.df_potential_purchases.query(f"{c.CATEGORY_1} == '{ASSORTMENT}'")
-        df = self._model_error(df, _DIMENSIONS).sort_values(_DIMENSIONS, ascending=[False, True, True, True])
+        @log_output_to_mlflow("error_over_time_assortment.png")
+        def assortment() -> Figure:
+            df = self.df_potential_purchases.query(f"{c.CATEGORY_1} == '{ASSORTMENT}'")
+            df = self._model_error(df, _DIMENSIONS).sort_values(_DIMENSIONS, ascending=[False, True, True, True])
 
-        return self._error_over_time_by_category_2(
-            df,
-            pallete=self.color_pallets.get("CAMPAIGN_TYPE"),
-        )
+            return self._error_over_time_by_category_2(
+                df,
+                pallete=self.color_pallets.get("CAMPAIGN_TYPE"),
+            )
 
-    @log_output_to_mlflow("error_over_time_inout.png")
-    def _error_over_time_inout(self) -> Figure:
-        _DIMENSIONS = [c.TRAIN_DATE, c.WEEK_SINCE_TRAINING, c.CAMPAIGN_TYPE, c.CATEGORY_2]
+        @log_output_to_mlflow("error_over_time_inout.png")
+        def in_out() -> Figure:
+            df = self.df_potential_purchases.query(f"{c.CATEGORY_1} == '{IN_OUT}'")
+            df = self._model_error(df, _DIMENSIONS).sort_values(_DIMENSIONS, ascending=[False, True, True, True])
 
-        df = self.df_potential_purchases.query(f"{c.CATEGORY_1} == '{IN_OUT}'")
-        df = self._model_error(df, _DIMENSIONS).sort_values(_DIMENSIONS, ascending=[False, True, True, True])
+            return self._error_over_time_by_category_2(
+                df,
+                pallete=self.color_pallets.get("CAMPAIGN_TYPE"),
+            )
 
-        return self._error_over_time_by_category_2(
-            df,
-            pallete=self.color_pallets.get("CAMPAIGN_TYPE"),
-        )
+        assortment()
+        in_out()
 
     @staticmethod
     def _model_error(
@@ -332,8 +362,6 @@ class ModelEvaluation:
             ax.set_title(title)
             ax.set_xlabel("Weeks since training") if is_last_row else ax.set_xlabel("")
             ax.set_ylabel("Median Absolute Percentage Error")
-            ax.set_xticks(np.arange(1, 13, 1))
-            ax.set_xlim((0, 13))
             ax.set_ylim(0, 2)  # keep error on same scale, PE above 200% have to be checked anyway
 
         return ModelEvaluation._create_grid_plots(
@@ -352,8 +380,8 @@ class ModelEvaluation:
         df: DataFrame,
         dim1: str,
         dim2: str | None,
-        fn_plot: Callable,
-        fn_axes: Callable,
+        fn_plot: PlotCallback,
+        fn_axes: AxesCallback,
         col_length: int = 8,
         row_length: int = 6,
         subplots_kws: dict | None = None,
@@ -369,34 +397,46 @@ class ModelEvaluation:
 
         if dim2 is None:
             _DUMMY_COL = "DUMMY_COL"
+            dim2 = _DUMMY_COL
             # Add dummy column with one unique entry
             if _DUMMY_COL in df.columns:
                 raise ValueError(f"{_DUMMY_COL} already exists in df")
             df = df.copy()  # do not modify original df
             df[_DUMMY_COL] = pd.Categorical(np.repeat(1, df.shape[0]), categories=[1])
 
-        unique_dim1 = df[dim1].cat.categories.to_list()
+        unique_dim1 = (
+            df[dim1].cat.categories.to_list()
+            if is_categorical_dtype(df[dim1].dtype)
+            else df[dim1].sort_values().unique().tolist()
+        )
         num_dim1 = len(unique_dim1)
 
-        unique_dim2 = df[dim2].cat.categories.to_list()
+        unique_dim2 = (
+            df[dim2].cat.categories.to_list()
+            if is_categorical_dtype(df[dim2].dtype)
+            else df[dim1].sort_values().unique().tolist()
+        )
         num_dim2 = len(unique_dim2)
 
         fig, axes = plt.subplots(
-            num_dim1, num_dim2, figsize=(col_length * num_dim2, row_length * num_dim1), **subplots_kws
+            num_dim1,
+            num_dim2,
+            figsize=(col_length * num_dim2, row_length * num_dim1),
+            **subplots_kws,
         )
 
         # add dimensions to also work for 1 unique value
         if num_dim2 == 1 and num_dim1 == 1:
             axes = np.array([[axes]])
-        elif num_dim2 == 1:
-            axes = axes[np.newaxis, :]
         elif num_dim1 == 1:
+            axes = axes[np.newaxis, :]
+        elif num_dim2 == 1:
             axes = axes[:, np.newaxis]
 
         for i, dim1_value in enumerate(unique_dim1):
             for j, dim2_value in enumerate(unique_dim2):
                 ax = axes[i][j]
-                df_filtered = df[(df[dim1] == dim1_value) & (df[dim1] == dim2_value)]
+                df_filtered = df[(df[dim1] == dim1_value) & (df[dim2] == dim2_value)]
                 fn_plot(df=df_filtered, ax=ax)
                 fn_axes(
                     ax=ax,
@@ -419,6 +459,5 @@ class ModelEvaluation:
         self._ape_boxplot_by_category()
         self._model_bias_by_category()
         self._error_per_model()
-        self._error_over_time_assortment()
-        self._error_over_time_inout()
+        self._error_over_time()
         self._ape_boxplot_by_prognosis_type()

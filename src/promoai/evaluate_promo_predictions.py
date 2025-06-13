@@ -15,8 +15,7 @@ class EvaluatePromoPredictions(Pipeline):
 
         return {"evaluation_promo": df_eval}
 
-    # decorator does not work on run_content, therefore implement on separate function
-    @log_model_results
+    @log_model_results  # decorator does not work on run_content, therefore implement on separate function
     def _evaluate_predictions(self, active_item_info: DataFrame, promo_potential_purchases: DataFrame) -> DataFrame:
         predictions = (
             self.data_manager.read_all_past_files("future_apt_predictions")
