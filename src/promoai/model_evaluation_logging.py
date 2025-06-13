@@ -46,8 +46,6 @@ def log_model_results(func: Callable):
 def log_output_to_mlflow(key: str):
     """
     If there is an active run, logs output of wrapped function to mlflow, using the provided key.
-
-    Wrapper only works on class methods!
     """
 
     def decorator(func):
@@ -63,12 +61,12 @@ def log_output_to_mlflow(key: str):
             elif isinstance(result, DataFrame):
                 csv_buffer = io.StringIO()
                 result.to_csv(csv_buffer, index=False)
-                mlflow.log_text(csv_buffer.getvalue(), key)
+                mlflow.log_text(csv_buffer.getvalue(), key + ".csv")
             elif isinstance(result, Figure):
                 img_buffer = io.BytesIO()
                 result.savefig(img_buffer, format="png")
                 img_buffer.seek(0)
-                mlflow.log_image(Image.open(img_buffer), key)
+                mlflow.log_image(Image.open(img_buffer), key + ".png")
             else:
                 # no other types implemented yet, feel free to add more
                 logging.info("No fitting type to log")
@@ -158,7 +156,7 @@ class ModelEvaluation:
             },
         }
 
-    @log_output_to_mlflow("ape_boxplot_by_category_1.png")
+    @log_output_to_mlflow("ape_boxplot_by_category_1")
     def _ape_boxplot_by_category(self) -> Figure:
         def fn_plot(df: DataFrame, ax: Axes, *args, **kwargs) -> Axes:
             return sns.boxplot(
@@ -226,7 +224,7 @@ class ModelEvaluation:
             ax.tick_params(axis="x", labelrotation=-45)
             ax.legend(title="PROGNOSIS TYPE")
 
-        @log_output_to_mlflow("ape_boxplot_by_prognosis_type_potential_purchases.png")
+        @log_output_to_mlflow("ape_boxplot_by_prognosis_type_potential_purchases")
         def potential_purchases():
             return self._create_grid_plots(
                 df=melt_df(self.df_potential_purchases),
@@ -237,7 +235,7 @@ class ModelEvaluation:
                 subplots_kws={"sharex": True},
             )
 
-        @log_output_to_mlflow("ape_boxplot_by_prognosis_type_purchases.png")
+        @log_output_to_mlflow("ape_boxplot_by_prognosis_type_purchases")
         def purchases():
             return self._create_grid_plots(
                 df=melt_df(self.df_actual_purchases),
@@ -251,7 +249,7 @@ class ModelEvaluation:
         potential_purchases()
         purchases()
 
-    @log_output_to_mlflow("model_bias_per_category_1.png")
+    @log_output_to_mlflow("model_bias_per_category_1")
     def _model_bias_by_category(self) -> Figure:
         def fn_plot(df: DataFrame, ax: Axes, *args, **kwargs) -> Axes:
             _BINS = np.linspace(-100, 500, 100)
@@ -279,7 +277,7 @@ class ModelEvaluation:
             fn_axes=fn_axes,
         )
 
-    @log_output_to_mlflow("error_per_model.csv")
+    @log_output_to_mlflow("error_per_model")
     def _error_per_model(self) -> DataFrame:
         _DIMENSIONS = [c.TRAIN_DATE, c.WEEK_SINCE_TRAINING, c.CATEGORY_1, c.CAMPAIGN_TYPE]
 
@@ -290,7 +288,7 @@ class ModelEvaluation:
     def _error_over_time(self) -> None:
         _DIMENSIONS = [c.TRAIN_DATE, c.WEEK_SINCE_TRAINING, c.CAMPAIGN_TYPE, c.CATEGORY_2]
 
-        @log_output_to_mlflow("error_over_time_assortment.png")
+        @log_output_to_mlflow("error_over_time_assortment")
         def assortment() -> Figure:
             df = self.df_potential_purchases.query(f"{c.CATEGORY_1} == '{ASSORTMENT}'")
             df = self._model_error(df, _DIMENSIONS).sort_values(_DIMENSIONS, ascending=[False, True, True, True])
@@ -300,7 +298,7 @@ class ModelEvaluation:
                 pallete=self.color_pallets.get("CAMPAIGN_TYPE"),
             )
 
-        @log_output_to_mlflow("error_over_time_inout.png")
+        @log_output_to_mlflow("error_over_time_inout")
         def in_out() -> Figure:
             df = self.df_potential_purchases.query(f"{c.CATEGORY_1} == '{IN_OUT}'")
             df = self._model_error(df, _DIMENSIONS).sort_values(_DIMENSIONS, ascending=[False, True, True, True])
