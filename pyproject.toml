@@ -1,6 +1,6 @@
 [project]
 name = "promoai"
-version = "6.2.0"
+version = "6.3.0"
 authors = [
     { name = "Felix Martinsson", email = "felix.martinsson@lidl.se" },
     { name = "Eric Henri Fischer ", email = "eric_henri.fischer@lidl.com" },
