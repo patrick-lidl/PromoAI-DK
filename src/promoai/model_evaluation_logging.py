@@ -390,11 +390,12 @@ class ModelEvaluation:
         a row / column of plots with the respective filtered data is added to the figure.
         """
 
+        _DUMMY_COL = "DUMMY_COL"
+
         if subplots_kws is None:
             subplots_kws = {}
 
         if dim2 is None:
-            _DUMMY_COL = "DUMMY_COL"
             dim2 = _DUMMY_COL
             # Add dummy column with one unique entry
             if _DUMMY_COL in df.columns:
@@ -438,7 +439,7 @@ class ModelEvaluation:
                 fn_plot(df=df_filtered, ax=ax)
                 fn_axes(
                     ax=ax,
-                    title=f"{dim1_value} | {dim2_value}" if dim2 is not None else dim1_value,
+                    title=f"{dim1_value} | {dim2_value}" if dim2 != _DUMMY_COL else dim1_value,
                     is_last_row=i == num_dim1 - 1,
                     is_last_col=j == num_dim2 - 1,
                 )
