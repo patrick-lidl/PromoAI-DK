@@ -43,7 +43,7 @@ def log_model_results(func: Callable):
     return wrapper
 
 
-def log_output_to_mlflow(key: str):
+def log_to_mlflow(key: str):
     """
     If there is an active run, logs output of wrapped function to mlflow, using the provided key.
     """
@@ -156,7 +156,7 @@ class ModelEvaluation:
             },
         }
 
-    @log_output_to_mlflow("ape_boxplot_by_category_1")
+    @log_to_mlflow("ape_boxplot_by_category_1")
     def _ape_boxplot_by_category(self) -> Figure:
         def fn_plot(df: DataFrame, ax: Axes, *args, **kwargs) -> Axes:
             return sns.boxplot(
@@ -224,7 +224,7 @@ class ModelEvaluation:
             ax.tick_params(axis="x", labelrotation=-45)
             ax.legend(title="PROGNOSIS TYPE")
 
-        @log_output_to_mlflow("ape_boxplot_by_prognosis_type_potential_purchases")
+        @log_to_mlflow("ape_boxplot_by_prognosis_type_potential_purchases")
         def potential_purchases():
             return self._create_grid_plots(
                 df=melt_df(self.df_potential_purchases),
@@ -235,7 +235,7 @@ class ModelEvaluation:
                 subplots_kws={"sharex": True},
             )
 
-        @log_output_to_mlflow("ape_boxplot_by_prognosis_type_purchases")
+        @log_to_mlflow("ape_boxplot_by_prognosis_type_purchases")
         def purchases():
             return self._create_grid_plots(
                 df=melt_df(self.df_actual_purchases),
@@ -249,7 +249,7 @@ class ModelEvaluation:
         potential_purchases()
         purchases()
 
-    @log_output_to_mlflow("model_bias_per_category_1")
+    @log_to_mlflow("model_bias_per_category_1")
     def _model_bias_by_category(self) -> Figure:
         def fn_plot(df: DataFrame, ax: Axes, *args, **kwargs) -> Axes:
             _BINS = np.linspace(-100, 500, 100)
@@ -277,7 +277,7 @@ class ModelEvaluation:
             fn_axes=fn_axes,
         )
 
-    @log_output_to_mlflow("error_per_model")
+    @log_to_mlflow("error_per_model")
     def _error_per_model(self) -> DataFrame:
         _DIMENSIONS = [c.TRAIN_DATE, c.WEEK_SINCE_TRAINING, c.CATEGORY_1, c.CAMPAIGN_TYPE]
 
@@ -288,7 +288,7 @@ class ModelEvaluation:
     def _error_over_time(self) -> None:
         _DIMENSIONS = [c.TRAIN_DATE, c.WEEK_SINCE_TRAINING, c.CAMPAIGN_TYPE, c.CATEGORY_2]
 
-        @log_output_to_mlflow("error_over_time_assortment")
+        @log_to_mlflow("error_over_time_assortment")
         def assortment() -> Figure:
             df = self.df_potential_purchases.query(f"{c.CATEGORY_1} == '{ASSORTMENT}'")
             df = self._model_error(df, _DIMENSIONS).sort_values(_DIMENSIONS, ascending=[False, True, True, True])
@@ -298,7 +298,7 @@ class ModelEvaluation:
                 pallete=self.color_pallets.get("CAMPAIGN_TYPE"),
             )
 
-        @log_output_to_mlflow("error_over_time_inout")
+        @log_to_mlflow("error_over_time_inout")
         def in_out() -> Figure:
             df = self.df_potential_purchases.query(f"{c.CATEGORY_1} == '{IN_OUT}'")
             df = self._model_error(df, _DIMENSIONS).sort_values(_DIMENSIONS, ascending=[False, True, True, True])
@@ -452,7 +452,7 @@ class ModelEvaluation:
         """Runs all required methods within the class.
 
         To add a new artifact to the mlflow logging process,
-        just add the method here and wrap it with the 'log_output_to_mlflow' decorator
+        just add the method here and wrap it with the 'log_to_mlflow' decorator
         """
 
         self._ape_boxplot_by_category()
