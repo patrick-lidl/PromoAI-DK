@@ -57,7 +57,7 @@ def log_to_mlflow(key: str):
                 return result
 
             if isinstance(result, (int, float, str)):
-                mlflow.log_param(key, result)
+                mlflow.log_metric(key, result)
             elif isinstance(result, DataFrame):
                 csv_buffer = io.StringIO()
                 result.to_csv(csv_buffer, index=False)
