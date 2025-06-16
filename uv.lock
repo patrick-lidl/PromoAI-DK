@@ -2206,10 +2206,6 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
-evaluation = [
-    { name = "mlflow" },
-    { name = "seaborn" },
-]
 infrastructure = [
     { name = "infrastructure-api" },
 ]
@@ -2218,6 +2214,7 @@ training = [
     { name = "neural-wrapper" },
     { name = "neuralprophet" },
     { name = "pymc" },
+    { name = "seaborn" },
 ]
 
 [package.dev-dependencies]
@@ -2236,7 +2233,6 @@ requires-dist = [
     { name = "colorlog", specifier = ">=6.9.0,<7.0.0" },
     { name = "holidays", specifier = ">=0.68,<0.69" },
     { name = "infrastructure-api", marker = "extra == 'infrastructure'", specifier = ">=4.1.1" },
-    { name = "mlflow", marker = "extra == 'evaluation'", specifier = ">=2.16.2" },
     { name = "mlflow", marker = "extra == 'training'", specifier = ">=2.16.2" },
     { name = "neural-wrapper", marker = "extra == 'training'", specifier = ">=1.1.6" },
     { name = "neuralprophet", marker = "extra == 'training'", specifier = ">=0.9.0,<1.0.0" },
@@ -2244,9 +2240,9 @@ requires-dist = [
     { name = "pandas", extras = ["excel", "pyarrow"], specifier = ">=2.2.3,<3.0.0" },
     { name = "pyaml", specifier = ">=25.1.0,<26.0.0" },
     { name = "pymc", marker = "extra == 'training'", specifier = ">=5.21.1,<6.0.0" },
-    { name = "seaborn", marker = "extra == 'evaluation'", specifier = ">=0.13.2" },
+    { name = "seaborn", marker = "extra == 'training'", specifier = ">=0.13.2" },
 ]
-provides-extras = ["training", "evaluation", "infrastructure"]
+provides-extras = ["training", "infrastructure"]
 
 [package.metadata.requires-dev]
 dev = [
