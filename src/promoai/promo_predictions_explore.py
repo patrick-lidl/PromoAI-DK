@@ -7,6 +7,7 @@ import promoai.columns as c
 from promoai.constants import ASSORTMENT, IN_OUT, LIDL_PLUS, NORMAL
 from promoai.promo_model import PromoModel
 from promoai.utils import full_union
+from datetime import date
 
 
 class PromoPredictionsExplore(Pipeline):
@@ -14,7 +15,11 @@ class PromoPredictionsExplore(Pipeline):
         self, promo_model: PromoModel, baseline_demand: DataFrame, lidl_item_info: DataFrame
     ) -> dict[str, DataFrame]:
         lidl_item_info = lidl_item_info.reset_index()
-        lidl_item_info["DATE"] = self.change_day_to_monday(pd.Timestamp.today() + pd.DateOffset(weeks=8)).strftime("%Y-%m-%d")
+        lidl_item_info = lidl_item_info[lidl_item_info["ASSORTMENT_TYPE"] != "Ausgelistet"]
+        lidl_item_info = lidl_item_info[lidl_item_info["ACTIVE_FLAG"]]
+        lidl_item_info = lidl_item_info[lidl_item_info["DAT_VALID_UNTIL"] >= date.today()]
+        selected_date = self.change_day_to_monday(pd.Timestamp.today() + pd.DateOffset(weeks=8)).strftime("%Y-%m-%d")
+        lidl_item_info["DATE"] = selected_date
         lidl_item_info["BILLBOARD"] = 0
         lidl_item_info["GABLE"] = 0
         lidl_item_info["PAGE_ONE"] = 0
@@ -22,12 +27,11 @@ class PromoPredictionsExplore(Pipeline):
         lidl_item_info["LIDL_PLUS_CATEGORY"] = None
         lidl_item_info["START_DAY"] = "MON"
         lidl_item_info["END_DAY"] = "SUN"
-        baseline_date = baseline_demand[baseline_demand[c.DATE] == pd.to_datetime("2025-06-30")]
+        baseline_date = baseline_demand[baseline_demand[c.DATE] == selected_date]
         lidl_item_info = lidl_item_info[lidl_item_info[c.SRC_ORIG_ITEM_NR].isin(baseline_date[c.SRC_ORIG_ITEM_NR])]
-        lidl_item_info = lidl_item_info[lidl_item_info[c.SRC_ORIG_ITEM_NR] == '1034']
         lidl_item_info = self.generate_all_possible_prices(lidl_item_info)
         lidl_item_info["DATE"] = pd.to_datetime(lidl_item_info["DATE"])
-        batch_size = 100
+        batch_size = 10000
         predictions = []
         for start in range(0, len(lidl_item_info), batch_size):
             end = start + batch_size
