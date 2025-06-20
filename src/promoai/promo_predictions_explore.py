@@ -14,7 +14,7 @@ class PromoPredictionsExplore(Pipeline):
         self, promo_model: PromoModel, baseline_demand: DataFrame, lidl_item_info: DataFrame
     ) -> dict[str, DataFrame]:
         lidl_item_info = lidl_item_info.reset_index()
-        lidl_item_info["DATE"] = pd.to_datetime("2025-06-30")
+        lidl_item_info["DATE"] = self.change_day_to_monday(pd.Timestamp.today() + pd.DateOffset(weeks=8)).strftime("%Y-%m-%d")
         lidl_item_info["BILLBOARD"] = 0
         lidl_item_info["GABLE"] = 0
         lidl_item_info["PAGE_ONE"] = 0
@@ -24,20 +24,25 @@ class PromoPredictionsExplore(Pipeline):
         lidl_item_info["END_DAY"] = "SUN"
         baseline_date = baseline_demand[baseline_demand[c.DATE] == pd.to_datetime("2025-06-30")]
         lidl_item_info = lidl_item_info[lidl_item_info[c.SRC_ORIG_ITEM_NR].isin(baseline_date[c.SRC_ORIG_ITEM_NR])]
+        lidl_item_info = lidl_item_info[lidl_item_info[c.SRC_ORIG_ITEM_NR] == '1034']
         lidl_item_info = self.generate_all_possible_prices(lidl_item_info)
-        batch_size = 10000
+        lidl_item_info["DATE"] = pd.to_datetime(lidl_item_info["DATE"])
+        batch_size = 100
         predictions = []
-        i=0
-        for start in range(0, lidl_item_info.size, batch_size):
+        for start in range(0, len(lidl_item_info), batch_size):
             end = start + batch_size
             batch = lidl_item_info.iloc[start:end]
             batch_preds = promo_model.predict(batch, predict_quantiles=False)
-            i+=1
             predictions.append(batch_preds)
         predictions_df = pd.concat(predictions, ignore_index=True)
         return {
             "explore_items": predictions_df
         }
+    
+
+    def change_day_to_monday(self, date: pd.Timestamp) -> pd.Timestamp:
+        return date - pd.Timedelta(days=date.weekday())
+
 
     def generate_all_possible_prices(self, df):
         all_results = []
@@ -58,9 +63,11 @@ class PromoPredictionsExplore(Pipeline):
         # TODO remove hardcoding
         VALUE_TO_ROUND_TO = 0.1
 
-
         data[c.PROMO_PRICE] = data[c.PRICE] * (1 - data[c.PROMO_DEPTH])
-        data[c.PROMO_PRICE] = pd.to_numeric(data[c.PROMO_PRICE], errors='coerce').round(1)
+        data[c.PROMO_PRICE] = data[c.PROMO_PRICE].astype("Float64")
+        data[c.PROMO_PRICE] = data[c.PROMO_PRICE].round().subtract(0.1)
         data = data.drop_duplicates(subset=c.PROMO_PRICE)
 
         return data
+    
+

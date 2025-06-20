@@ -172,10 +172,7 @@ def predict(
             out[c.PSYCHOLOGICAL_THRESHOLD_VALUE] += condition * out[threshold]
 
         return out[[c.SRC_ORIG_ITEM_NR, c.DATE, c.PROMO_PRICE, c.DRAWS, c.PSYCHOLOGICAL_THRESHOLD_VALUE]]
-    
 
-    df["DATE"] = pd.to_datetime(df["DATE"])
-    baseline_demand["DATE"] = pd.to_datetime(baseline_demand["DATE"])
     out = df.merge(baseline_demand, on=[c.SRC_ORIG_ITEM_NR, c.DATE], how="inner", validate="m:1")
 
     out = out.merge(
@@ -200,14 +197,13 @@ def predict(
         )
 
     is_lp_promo = (~out[c.LIDL_PLUS_CATEGORY].isna()).astype(int)
-    out["div"] = out[c.PROMO_PRICE] / out[c.PRICE]
     out[c.UPLIFT] = np.exp(
         out[c.PSYCHOLOGICAL_THRESHOLD_VALUE]
         + out[c.BINARY_FEATURES]
         + out[c.INTERCEPT]
         + out[c.ELASTICITY_INTERCEPT_LP_DEFLECTION] * is_lp_promo
         + (out[c.ELASTICITY] + out[c.ELASTICITY_LP_DEFLECTION] * is_lp_promo)
-        * np.arcsinh(non_linearity.iloc[0, 0] * np.log(out[c.PROMO_PRICE].astype('float64') / out[c.PRICE].astype("float64")))
+        * np.arcsinh(non_linearity.iloc[0, 0] * np.log(out[c.PROMO_PRICE] / out[c.PRICE]))
         / non_linearity.iloc[0, 0]
     )
         
