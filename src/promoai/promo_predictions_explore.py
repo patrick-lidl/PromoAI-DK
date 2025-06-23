@@ -19,6 +19,7 @@ class PromoPredictionsExplore(Pipeline):
         lidl_item_info = lidl_item_info[lidl_item_info["ACTIVE_FLAG"]]
         lidl_item_info = lidl_item_info[lidl_item_info["DAT_VALID_UNTIL"] >= date.today()]
         selected_date = self.change_day_to_monday(pd.Timestamp.today() + pd.DateOffset(weeks=self.config.weeks_increment[0])).strftime("%Y-%m-%d")
+        top_x = self.config.top_x[0]
         lidl_item_info["DATE"] = selected_date
         lidl_item_info["BILLBOARD"] = 0
         lidl_item_info["GABLE"] = 0
@@ -40,6 +41,26 @@ class PromoPredictionsExplore(Pipeline):
             batch_preds = promo_model.predict(batch, predict_quantiles=False)
             predictions.append(batch_preds)
         predictions_df = pd.concat(predictions, ignore_index=True)
+
+        predictions_df[c.PV] = (predictions_df[c.PROMO_PRICE] - predictions_df[c.PRICE]) * predictions_df[c.PURCHASES_PROMO]
+        predictions_df[c.PV] = predictions_df[c.PV].where(predictions_df[c.CATEGORY_1] != "IN_OUT", 0)
+        predictions_df["INCREMENTAL_SALES"] = predictions_df[c.PURCHASES_PROMO] - predictions_df[c.BASELINE]
+        denominator_columns = ["PRICE", "BASELINE", "VAT", c.PV, "INCREMENTAL_SALES"]
+
+        # Filter out rows where any of these columns are zero
+        predictions_df = predictions_df[(predictions_df[denominator_columns] != 0).all(axis=1)]
+
+        predictions_df[c.PROMO_MARGIN] = predictions_df[c.PURCHASES_PROMO] * (predictions_df[c.PROMO_PRICE] / (1 + predictions_df[c.VAT]) - predictions_df[c.PRICE_BUYING])
+        predictions_df["BASELINE_MARGIN"] = predictions_df[c.BASELINE] * (predictions_df[c.PRICE] / (1 + predictions_df[c.VAT]) - predictions_df[c.PRICE_BUYING])
+        predictions_df["PROMO_MARGIN_PERCENTAGE"] = predictions_df["PROMO_MARGIN"] / (predictions_df[c.PRICE] * predictions_df[c.BASELINE])
+        predictions_df["TURNOVER_BASELINE"] = predictions_df[c.PRICE] * predictions_df[c.BASELINE] / (1 + predictions_df[c.VAT])
+        predictions_df[c.TURNOVER_PROMO] = predictions_df[c.PROMO_PRICE] * predictions_df[c.PURCHASES_PROMO] / (1 + predictions_df[c.VAT])
+        predictions_df["INCREMENTAL_PROFIT"] = predictions_df["PROMO_MARGIN"] - predictions_df["BASELINE_MARGIN"]
+        predictions_df["PV_EFFICIENCY_SALES"] = predictions_df["INCREMENTAL_SALES"] / ((-1) * predictions_df[c.PV])
+        predictions_df["PV_EFFICIENCY_PROFIT"] = predictions_df["INCREMENTAL_PROFIT"] / predictions_df["INCREMENTAL_SALES"]
+        predictions_df = predictions_df.sort_values([c.SRC_ORIG_ITEM_NR, c.PROMO_MARGIN], ascending=[True, False])
+        predictions_df = predictions_df[predictions_df.groupby(c.SRC_ORIG_ITEM_NR).cumcount() < top_x]
+
         return {
             "explore_items": predictions_df
         }
