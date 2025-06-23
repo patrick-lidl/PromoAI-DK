@@ -13,9 +13,11 @@ class EvaluatePromoPredictions(Pipeline):
     def run_content(self, active_item_info: DataFrame, promo_potential_purchases: DataFrame) -> dict[str, DataFrame]:
         df_eval = self._evaluate_predictions(active_item_info, promo_potential_purchases)
 
+        # Log the results of the evualuation df via mlflow
+        log_model_results(df_eval)
+
         return {"evaluation_promo": df_eval}
 
-    @log_model_results  # decorator does not work on run_content, therefore implement on separate function
     def _evaluate_predictions(self, active_item_info: DataFrame, promo_potential_purchases: DataFrame) -> DataFrame:
         predictions = (
             self.data_manager.read_all_past_files("future_apt_predictions")

@@ -25,22 +25,16 @@ class AxesCallback(Protocol):
     def __call__(self, ax: Axes, title: str, is_last_row: bool, is_last_col: bool) -> None: ...
 
 
-def log_model_results(func: Callable):
-    def wrapper(*args, **kwargs):
-        df_eval = func(*args, **kwargs)
-
-        if not isinstance(df_eval, DataFrame):
-            logging.warning("Logging model results only works, if return is of type DataFrame")
-            return df_eval
-
-        try:
-            ModelEvaluation(df=df_eval).run()
-        except Exception as e:
-            logging.error(f"Writing evaluation to mlflow failed with error: {e}")
-
+def log_model_results(df_eval: DataFrame) -> None:
+    """Wrapper around ModelEvaluation(df=df_eval).run()."""
+    if not isinstance(df_eval, DataFrame):
+        logging.warning("Logging model results only works, if return is of type DataFrame")
         return df_eval
 
-    return wrapper
+    try:
+        ModelEvaluation(df=df_eval).run()
+    except Exception as e:
+        logging.error(f"Writing evaluation to mlflow failed with error: {e}")
 
 
 def log_to_mlflow(key: str):
