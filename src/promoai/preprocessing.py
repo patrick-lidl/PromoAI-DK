@@ -50,7 +50,8 @@ class Preprocessing(Pipeline):
     ) -> DataFrame:
         """Correct LIDL PLUS promotions for rising user level.
 
-        Over the past, LIDL PLUS has rising level of users. Therefore when using past data, the model will be biased downwards.
+        Over the past, LIDL PLUS has rising level of users.
+        Therefore when using past data, the model will be biased downwards.
         Correct for this here.
 
         Create a correction factor, by dividing the latest median of a moving median. Correct the potential purchases of

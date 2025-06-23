@@ -17,7 +17,7 @@ wawi_cte AS (
 hierarchy AS (
     SELECT *,
            CASE
-               WHEN SRC_ITEMGRP_INT_CD = 70 THEN 
+               WHEN SRC_ITEMGRP_INT_CD = 70 THEN
                    CASE
                        WHEN SRC_SUBITEMGRP_CD >= 300 THEN 'HARTWARE'
                        ELSE 'TEXTIL'
@@ -29,7 +29,7 @@ hierarchy AS (
       AND src_dat_valid_from = (
           SELECT MAX(src_dat_valid_from)
           FROM UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_HIERARCHY AS sub
-          WHERE sub.client_id = {{client_id}} 
+          WHERE sub.client_id = {{client_id}}
             AND sub.src_orig_item_nr = UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_HIERARCHY.src_orig_item_nr
       )
 ),

@@ -18,18 +18,20 @@ class Promo(Pipeline):
             **self.config,
             promo_potential_purchases_curve_by_category_days=promo_potential_purchases_curve_by_category_days,
             non_promo_price_in_out=non_promo_price_in_out,
+            mlflow_client=self.mlflow_client,
+            mlflow_run_id=self.mlflow_run_id,
         )
 
         df = model.prepare_data(baseline_demand, purchases_prices_promo)
 
-        output_by_parameter_by_category, rhat_by_category = model.train_pymc(df)
+        output_by_category, rhat_by_category = model.train_pymc(df)
 
-        model.prepare_parameters_for_prediction(output_by_parameter_by_category)
+        model.prepare_parameters_for_prediction(output_by_category)
 
         return {
             "promo_model": model,
             "promoai_rhat_by_category": rhat_by_category,
-            "promoai_output_by_parameter_by_category": output_by_parameter_by_category,
+            "promoai_output_by_parameter_by_category": output_by_category,
             "product_promo_elasticity": model.product_promo_elasticity,
             "generic_elasticity": model.generic_elasticity,
             "product_promo_elasticity_intercept": model.product_promo_elasticity_intercept,
