@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
+import arviz as az
 import numpy as np
 import pandas as pd
 
@@ -87,3 +88,10 @@ class VariablesModelInout:
 class MappingTablesModelInout:
     product_to_product_category: np.ndarray
     observation_to_product: np.ndarray
+
+
+@dataclass
+class TrainingResult:
+    trace: az.InferenceData
+    rhat_table: pd.DataFrame
+    output_by_parameter: dict[str, pd.DataFrame]

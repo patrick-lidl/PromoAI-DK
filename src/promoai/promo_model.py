@@ -1,34 +1,19 @@
 import numpy as np
 import pandas as pd
-from pandas.core.api import DataFrame, Series
+from mlflow.tracking.client import MlflowClient
+from pandas.core.api import DataFrame
 
 import promoai.columns as c
-from promoai.constants import ASSORTMENT, IN_OUT, LIDL_PLUS
+from promoai.constants import ASSORTMENT, IN_OUT
 from promoai.predict import predict
+from promoai.pymc_model.trainer_assortment import TrainerAssortment
+from promoai.pymc_model.trainer_base import TrainerBase
+from promoai.pymc_model.trainer_inout import TrainerInout
 from promoai.utils import convert_bulk_str_to_int, create_mapping, encode_data, full_union, get_encoded
 
 
 class PromoModel:
     """Contains methods for training and predicting PromoAI"""
-
-    DIMENSIONALITY_MAPPING = {
-        "real_demand": c.OBSERVATION,
-        "baseline_demand": c.OBSERVATION,
-        "product_promo_elasticity_modelled": c.SRC_ORIG_ITEM_NR,
-        "product_promo_elasticity_modelled_intercept": c.SRC_ORIG_ITEM_NR,
-        "product_promo_elasticity": c.SRC_ORIG_ITEM_NR,
-        "product_promo_elasticity_intercept": c.SRC_ORIG_ITEM_NR,
-        "sigma_sales": c.SRC_ORIG_ITEM_NR,
-        "actual_promo_uplift": c.OBSERVATION,
-        "thresholds_parameters_modelled": c.PSYCHOLOGICAL_THRESHOLD,
-        "thresholds_parameters": c.PSYCHOLOGICAL_THRESHOLD,
-        "binary_features": c.BINARY_FEATURES,
-        "overall_promo_price_elasticity": c.CATEGORY_2,
-        "generic_elasticity": c.CATEGORY_2,
-        "generic_intercept": c.CATEGORY_2,
-        "lp_generic_elasticity": c.CATEGORY_2,
-        "lp_generic_intercept": c.CATEGORY_2,
-    }
 
     DAYS_IN_YEAR = 365
 
@@ -44,6 +29,8 @@ class PromoModel:
         value_to_round_to: float,
         promo_potential_purchases_curve_by_category_days: DataFrame,
         non_promo_price_in_out: DataFrame,
+        mlflow_client: MlflowClient,
+        mlflow_run_id: str,
         **kwargs,
     ) -> None:
         self.stan_settings = stan_settings
@@ -54,6 +41,8 @@ class PromoModel:
         self.exponential_decay = exponential_decay
         self.psychological_thresholds = psychological_thresholds
         self.value_to_round_to = value_to_round_to
+        self.mlflow_client = mlflow_client
+        self.mlflow_run_id = mlflow_run_id
 
         self.products_in_scope: list[str] = []
 
@@ -79,19 +68,14 @@ class PromoModel:
         return df
 
     def train_pymc(self, input_df: DataFrame) -> tuple[dict[str, dict[str, DataFrame]], dict[str, DataFrame]]:
-        from promoai.pymc_model import (
-            create_output_data_pymc,
-            create_rhat_table_pymc,
-            sample_pymc_model,
-        )
-
-        output_by_category: dict[str, dict[str, DataFrame]] = {}
-        rhat_by_category: dict[str, DataFrame] = {}
-
         # Product to Category_2 Mapping has to be executed before filtering for CATEGORY_1
         # so to create mapping for all CATEGORY_2 values
         # therefore indices of categories are consistent between ASSORTMENT and IN_OUT
         mapping_table_category = self.create_defined_mappings(input_df, columns=[c.CATEGORY_2], index_base=0)
+
+        output_by_category: dict[str, dict[str, DataFrame]] = {}
+        rhat_by_category: dict[str, DataFrame] = {}
+        model: TrainerBase
 
         for category in [ASSORTMENT, IN_OUT]:
             df = input_df[input_df[c.CATEGORY_1] == category]
@@ -104,22 +88,33 @@ class PromoModel:
             mapping_tables.update(mapping_table_category)
             df = encode_data(df, mapping_tables)
 
-            if category == ASSORTMENT:
-                pymc_input = self.get_pymc_input_assortment(df, mapping_tables)
-            elif category == IN_OUT:
-                pymc_input = self.get_pymc_input_in_out(df, mapping_tables, output_by_category[ASSORTMENT])
-            else:
-                raise NotImplementedError
-
-            idata = sample_pymc_model(
-                pymc_input=pymc_input,
-                category=category,
-                model_settings=self.stan_settings.settings,  # type: ignore # model settings wrapped in stan_settings
+            kwargs = dict(
+                df=df,
+                priors=self.priors,
+                model_settings=self.stan_settings.settings,  # type: ignore
+                psychological_thresholds=self.psychological_thresholds,
+                binary_features=self.binary_features,
+                exponential_decay=self.exponential_decay,
+                prior_mean_by_feature=self.prior_mean_by_feature,
+                prior_std_by_feature=self.prior_std_by_feature,
+                mapping_tables=mapping_tables,
+                mlflow_client=self.mlflow_client,
+                mlflow_run_id=self.mlflow_run_id,
             )
 
-            output_by_category[category] = create_output_data_pymc(idata=idata)
+            if category == ASSORTMENT:
+                model = TrainerAssortment(**kwargs)  # type: ignore
 
-            rhat_by_category[category] = create_rhat_table_pymc(idata=idata)
+            elif category == IN_OUT:
+                model = TrainerInout(**kwargs, output_by_category=output_by_category[ASSORTMENT])  # type: ignore
+
+            else:
+                raise NotImplementedError()
+
+            output = model.train()
+
+            output_by_category[category] = output.output_by_parameter
+            rhat_by_category[category] = output.rhat_table
 
             self.products_in_scope += list(df[c.SRC_ORIG_ITEM_NR].unique())
 
@@ -139,88 +134,6 @@ class PromoModel:
         df[c.UPLIFT] = df[c.POTENTIAL_PURCHASES] / (df[c.BASELINE] * df[c.CURVE])
 
         return df
-
-    def get_pymc_input_assortment(
-        self,
-        df: DataFrame,
-        mapping_tables: dict[str, DataFrame],
-    ) -> dict[str, int | list | float | np.ndarray | Series | DataFrame]:
-        return {
-            **self.priors,
-            "PRODUCT_TO_PRODUCT_CATEGORY": df.sort_values(get_encoded(c.SRC_ORIG_ITEM_NR)).drop_duplicates(
-                subset=c.SRC_ORIG_ITEM_NR
-            )[get_encoded(c.CATEGORY_2)],
-            "LOG_UPLIFT": np.log(df[c.UPLIFT]),
-            "OBSERVATION_TO_PRODUCT": df[get_encoded(c.SRC_ORIG_ITEM_NR)],
-            "LOG_PROMO_DEPTH": np.log(df[c.PROMO_DEPTH]),
-            "LP_PROMOTION": (df[c.CAMPAIGN_TYPE] == LIDL_PLUS).to_numpy().astype(int),
-            "PSYCHOLOGICAL_THRESHOLDS": df[self.psychological_thresholds],  # type:ignore
-            "BINARY_FEATURES_MEAN": [self.prior_mean_by_feature[feature] for feature in self.binary_features],
-            "BINARY_FEATURES_SD": [self.prior_std_by_feature[feature] for feature in self.binary_features],
-            "BINARY_FEATURE_COVARIATES": df[self.binary_features].fillna(0).astype(int),
-            "WEIGHT": self.exponential_decay ** ((df[c.DATE].max() - df[c.DATE]).dt.days / self.DAYS_IN_YEAR),
-            "PRODUCT": df.sort_values(get_encoded(c.SRC_ORIG_ITEM_NR))[c.SRC_ORIG_ITEM_NR].unique(),
-            # use mapping_table since it contains all values and is used to create
-            # observation to product and product to category mapping
-            # otherwise indexing will be incorrect
-            "PRODUCT_CATEGORY": mapping_tables[c.CATEGORY_2]
-            .sort_values(get_encoded(c.CATEGORY_2))[c.CATEGORY_2]
-            .unique(),
-        }
-
-    def get_pymc_input_in_out(
-        self,
-        df: DataFrame,
-        mapping_tables: dict[str, DataFrame],
-        output_by_parameter_assortment,
-    ) -> dict[str, int | list | float | np.ndarray | Series | DataFrame]:
-        # simplified products are in/out with just one observation, which means that it is impossible to estimate
-        # an uplift, and are handled differently
-
-        def _get_value(parameter: str) -> np.ndarray | float:
-            """
-            Handles multivariate vs univariate case of parameter
-            """
-            df: DataFrame = output_by_parameter_assortment[parameter]
-            index_columns = [column for column in df.columns if column not in [c.DRAWS, c.VALUE]]
-            if len(index_columns) == 0:
-                return df["VALUE"].median()
-            if len(index_columns) == 1:
-                return df.sort_values(index_columns[0]).groupby(index_columns)["VALUE"].median().to_numpy()
-            else:
-                raise NotImplementedError
-
-        return (
-            self.get_pymc_input_assortment(df=df, mapping_tables=mapping_tables)
-            | {
-                # mean divided by 5 to get it on a reason scale
-                "INTERCEPT_MEAN": np.log(df.groupby(c.SRC_ORIG_ITEM_NR)[c.UPLIFT].mean().to_numpy() / 5),
-                "IS_SIMPLIFIED": df.groupby([get_encoded(c.SRC_ORIG_ITEM_NR)])[c.OBSERVATION]
-                .size()
-                .sort_index()
-                .to_numpy()
-                == 1,
-            }
-            | {
-                parameter.upper(): _get_value(parameter)
-                for parameter in [
-                    "overall_promo_price_elasticity",
-                    "promo_price_sigma",
-                    "lp_overall_promo_price_elasticity",
-                    "lp_promo_price_sigma",
-                    "lp_overall_promo_price_elasticity_intercept",
-                    "lp_promo_price_sigma_intercept",
-                    "non_linearity",
-                    "sigma",
-                    "generic_elasticity",
-                    "generic_intercept",
-                    "lp_generic_elasticity",
-                    "lp_generic_intercept",
-                    "thresholds_parameters",
-                    "binary_features",
-                ]
-            }
-        )
 
     def _add_psychological_thresholds(self, df: DataFrame) -> DataFrame:
         for threshold in self.psychological_thresholds:
@@ -347,7 +260,7 @@ class PromoModel:
     def predict(
         self,
         df: DataFrame,
-        cap_by_apt_amount: bool = True,        
+        cap_by_apt_amount: bool = True,
         predict_quantiles: bool = False,
         lower_interval: float = 0.1,
         upper_interval: float = 0.9,

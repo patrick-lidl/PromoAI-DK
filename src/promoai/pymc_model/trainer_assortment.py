@@ -1,33 +1,82 @@
 from functools import cached_property
-from typing import Self
+from typing import Any, Self
 
-import arviz as az
 import numpy as np
 import pymc as pm
-from xarray import DataArray
 
 import promoai.columns as c
-from promoai.pymc_model.input_model_assortment import InputModelAssortment
+from promoai.constants import LIDL_PLUS
+from promoai.pymc_model.dataclasses import (
+    MappingTablesModelAssortment,
+    PriorsModelAssortment,
+    VariablesModelAssortment,
+)
+from promoai.pymc_model.trainer_base import TrainerBase
+from promoai.utils import get_encoded
 
 
-class ModelAssortment:
+class TrainerAssortment(TrainerBase):
     """pymc implementation of the promo uplift model.
 
     The model utilizes the price change of the promotion, price thresholds and binary features
     (usually promotion media: TV, Radio, ...).
     """
 
-    def __init__(
-        self: Self,
-        model_input: InputModelAssortment,
-    ) -> None:
-        self.priors = model_input.priors
-        self.mapping_tables = model_input.mapping_tables
-        self.variables = model_input.variables
-        self.sampler_configs = model_input.sampler_configs
-        self.model_coords = model_input.model_coords
+    category = "ASSORTMENT"
 
     @property
+    def priors(self) -> PriorsModelAssortment:
+        return PriorsModelAssortment(
+            elasticity_overall_mean=self._priors["ELASTICITY_OVERALL_MEAN"],
+            elasticity_overall_sd=self._priors["ELASTICITY_OVERALL_SD"],
+            elasticity_sigma_mean=self._priors["ELASTICITY_SIGMA_MEAN"],
+            elasticity_sigma_sd=self._priors["ELASTICITY_SIGMA_SD"],
+            intercept_overall_mean=self._priors["INTERCEPT_OVERALL_MEAN"],
+            intercept_overall_sd=self._priors["INTERCEPT_OVERALL_SD"],
+            intercept_sigma_mean=self._priors["INTERCEPT_SIGMA_MEAN"],
+            intercept_sigma_sd=self._priors["INTERCEPT_SIGMA_SD"],
+            binary_features_mean=[self.prior_mean_by_feature[feature] for feature in self.binary_features],
+            binary_features_sd=[self.prior_std_by_feature[feature] for feature in self.binary_features],
+            non_linearity_sigma_mean=self._priors["NON_LINEARITY_SIGMA_MEAN"],
+            non_linearity_sigma_sd=self._priors["NON_LINEARITY_SIGMA_SD"],
+            threshold_overall_mean=self._priors["THRESHOLD_OVERALL_MEAN"],
+            threshold_overall_sd=self._priors["THRESHOLD_OVERALL_SD"],
+            threshold_sigma_mean=self._priors["THRESHOLD_SIGMA_MEAN"],
+            threshold_sigma_sd=self._priors["THRESHOLD_SIGMA_SD"],
+        )
+
+    @property
+    def variables(self) -> VariablesModelAssortment:
+        return VariablesModelAssortment(
+            log_uplift=np.log(self.df[c.UPLIFT]),
+            log_promo_depth=np.log(self.df[c.PROMO_DEPTH]),
+            lp_promotion=(self.df[c.CAMPAIGN_TYPE] == LIDL_PLUS).to_numpy().astype(int),
+            psychological_thresholds=self.df[self.psychological_thresholds],
+            binary_feature_covariates=self.df[self.binary_features].fillna(0).astype(int),
+            weight=self.exponential_decay ** ((self.df[c.DATE].max() - self.df[c.DATE]).dt.days / self.DAYS_IN_YEAR),
+        )
+
+    @property
+    def mapping_tables(self) -> MappingTablesModelAssortment:
+        return MappingTablesModelAssortment(
+            product_to_product_category=np.array(
+                self.df.sort_values(get_encoded(c.SRC_ORIG_ITEM_NR)).drop_duplicates(subset=c.SRC_ORIG_ITEM_NR)[
+                    get_encoded(c.CATEGORY_2)
+                ]
+            ),
+            observation_to_product=np.array(self.df[get_encoded(c.SRC_ORIG_ITEM_NR)]),
+        )
+
+    @property
+    def model_coords(self) -> dict[str, Any]:
+        return {
+            c.CATEGORY_2: self._mapping_tables[c.CATEGORY_2][c.CATEGORY_2].unique(),
+            c.SRC_ORIG_ITEM_NR: self.df.sort_values(get_encoded(c.SRC_ORIG_ITEM_NR))[c.SRC_ORIG_ITEM_NR].unique(),
+            c.PSYCHOLOGICAL_THRESHOLD: list(self.variables.psychological_thresholds.columns),
+            c.BINARY_FEATURES: list(self.variables.binary_feature_covariates.columns),
+        }
+
+    @cached_property
     def model(self: Self) -> pm.Model:
         with pm.Model(coords=self.model_coords) as model:
             ##########################
@@ -307,32 +356,3 @@ class ModelAssortment:
             )
 
         return model
-
-    @cached_property
-    def posterior_predictive(self: Self) -> DataArray:
-        if self.trace is None:
-            self.train()
-
-        with self.model:
-            return pm.sample_posterior_predictive(trace=self.trace, return_inferencedata=True).posterior_predictive  # type: ignore
-
-    def median_absolute_percentage_error(self: Self):
-        predicted_uplift = np.array(self.posterior_predictive["y_obs"].mean(dim=["chain", "draw"]))  # type: ignore
-        actual_uplift = np.array(self.variables.log_uplift)
-
-        return np.median(np.abs((actual_uplift - predicted_uplift) / actual_uplift))
-
-    def root_mean_squared_error(self: Self):
-        predicted_uplift = np.array(self.posterior_predictive["y_obs"].mean(dim=["chain", "draw"]))  # type: ignore
-        actual_uplift = np.array(self.variables.log_uplift)
-
-        return np.sqrt(np.mean((actual_uplift - predicted_uplift) ** 2))
-
-    def train(self: Self) -> az.InferenceData:
-        """Execute MCMC sampling"""
-        with self.model:
-            # Sample from the posterior
-            trace = pm.sample(**self.sampler_configs.__dict__)
-
-        self.trace = trace
-        return trace
