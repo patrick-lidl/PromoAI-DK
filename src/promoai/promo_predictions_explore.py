@@ -18,7 +18,7 @@ class PromoPredictionsExplore(Pipeline):
         lidl_item_info = lidl_item_info[lidl_item_info["ASSORTMENT_TYPE"] != "Ausgelistet"]
         lidl_item_info = lidl_item_info[lidl_item_info["ACTIVE_FLAG"]]
         lidl_item_info = lidl_item_info[lidl_item_info["DAT_VALID_UNTIL"] >= date.today()]
-        selected_date = self.change_day_to_monday(pd.Timestamp.today() + pd.DateOffset(weeks=8)).strftime("%Y-%m-%d")
+        selected_date = self.change_day_to_monday(pd.Timestamp.today() + pd.DateOffset(weeks=self.config.weeks_increment[0])).strftime("%Y-%m-%d")
         lidl_item_info["DATE"] = selected_date
         lidl_item_info["BILLBOARD"] = 0
         lidl_item_info["GABLE"] = 0
@@ -34,6 +34,7 @@ class PromoPredictionsExplore(Pipeline):
         batch_size = 10000
         predictions = []
         for start in range(0, len(lidl_item_info), batch_size):
+            print("next", start)
             end = start + batch_size
             batch = lidl_item_info.iloc[start:end]
             batch_preds = promo_model.predict(batch, predict_quantiles=False)
