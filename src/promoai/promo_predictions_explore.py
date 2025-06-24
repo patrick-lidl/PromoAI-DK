@@ -17,8 +17,11 @@ class PromoPredictionsExplore(Pipeline):
         lidl_item_info = lidl_item_info.reset_index()
         lidl_item_info = lidl_item_info[lidl_item_info["ASSORTMENT_TYPE"] != "Ausgelistet"]
         lidl_item_info = lidl_item_info[lidl_item_info["ACTIVE_FLAG"]]
-        lidl_item_info = lidl_item_info[lidl_item_info["DAT_VALID_UNTIL"] >= date.today()]
-        selected_date = self.change_day_to_monday(pd.Timestamp.today() + pd.DateOffset(weeks=self.config.weeks_increment[0])).strftime("%Y-%m-%d")
+        lidl_item_info["DAT_VALID_UNTIL"] = pd.to_datetime(lidl_item_info["DAT_VALID_UNTIL"], errors="coerce")
+        train_date = pd.to_datetime(self.train_date)
+
+        lidl_item_info = lidl_item_info[lidl_item_info["DAT_VALID_UNTIL"] >= train_date]
+        selected_date = self.change_day_to_monday(train_date + pd.DateOffset(weeks=self.config.weeks_increment[0])).strftime("%Y-%m-%d")
         top_x = self.config.top_x[0]
         lidl_item_info["DATE"] = selected_date
         lidl_item_info["BILLBOARD"] = 0
