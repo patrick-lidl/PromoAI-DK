@@ -1,6 +1,6 @@
 [project]
 name = "promoai"
-version = "6.2.1"
+version = "6.3.0"
 authors = [
     { name = "Felix Martinsson", email = "felix.martinsson@lidl.se" },
     { name = "Eric Henri Fischer ", email = "eric_henri.fischer@lidl.com" },
@@ -24,6 +24,7 @@ training = [
     "neural_wrapper>=1.1.6",
     "neuralprophet>=0.9.0, <1.0.0",
     "pymc>=5.21.1,<6.0.0",
+    "seaborn>=0.13.2",
 ]
 infrastructure = ["infrastructure_api>=4.1.1"]
 
