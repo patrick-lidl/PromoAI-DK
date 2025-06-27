@@ -198,7 +198,6 @@ def predict(
         )
 
     is_lp_promo = (~out[c.LIDL_PLUS_CATEGORY].isna()).astype(int)
-
     out[c.UPLIFT] = np.exp(
         out[c.PSYCHOLOGICAL_THRESHOLD_VALUE]
         + out[c.BINARY_FEATURES]
@@ -208,6 +207,7 @@ def predict(
         * np.arcsinh(non_linearity.iloc[0, 0] * np.log(out[c.PROMO_PRICE] / out[c.PRICE]))
         / non_linearity.iloc[0, 0]
     )
+        
 
     out = out.merge(
         promo_potential_purchases_curve_by_category_days,
