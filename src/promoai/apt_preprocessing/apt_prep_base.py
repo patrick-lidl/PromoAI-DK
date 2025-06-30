@@ -306,7 +306,10 @@ class AptPreProcessorBase:
 
     def _get_latest_promotion_entries_with_deleted_promotions_excluded(self, data):
         # NOTE: promotion id is not unique in a few cases, so we need to add valid_from to the partitionBy clause
-        data = data.filter(F.col("deleted_at").isNull())
+        deleted_promotion_ids = data.filter(F.col('deleted_at').isNotNull())\
+                           .select('promotion_id', 'valid_from')\
+                           .distinct()
+        data = data.join(deleted_promotion_ids, on=['promotion_id', 'valid_from'], how='left_anti')
 
         def _get_last_row(df):
             # NOTE: long running promotions make this logic more complicated
