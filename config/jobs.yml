@@ -1,0 +1,22 @@
+promoai:
+  run_path: /Workspace/Shared/promoai/run_pipeline
+  force_recache: "false"
+  pipelines:
+    - ProcessAptSe
+    - ItemInfo
+    - Preprocessing
+    - PromoPotential
+    - PriceIndex
+    - BaselineDemandModel
+    - Promo
+    - PromoPredictions
+    - PromoPredictionsExplore
+    - EvaluateBaseline
+    - PreparePromoFrontend
+    - ExtractMatpriskollenData
+    - ProcessCompetitorData
+  email_notifications:
+    on_failure:
+      - felix.martinsson@lidl.se
+      - ingo.rues@lidl.com
+    no_alert_for_skipped_runs: true
