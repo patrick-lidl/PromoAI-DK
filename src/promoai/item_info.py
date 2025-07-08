@@ -188,6 +188,7 @@ class ItemInfo(Pipeline):
                 c.UNITSIZE: "last",
                 c.ITEM_SHORT_DESCRIPTION: "last",
                 FOOD_THEMEN: "last",
+                "BUYER_NAME": "last",
             }
         )
 

@@ -18,6 +18,7 @@ select hierarchy.SRC_ORIG_ITEM_NR,
     to_char(DAT_REC_END) as DAT_REC_END,
     UNITSIZE,
     ITEM_SHORT_DESC_1,
+    BUYER_NAME,
     (
         case
             when BUYER_NAME = 'Food Aktionen' then 1
