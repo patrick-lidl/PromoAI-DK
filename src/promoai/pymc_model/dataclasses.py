@@ -24,6 +24,8 @@ class PriorsModelAssortment:
     threshold_overall_sd: float
     threshold_sigma_mean: float
     threshold_sigma_sd: float
+    saturation_mean: float
+    saturation_sigma: float
 
 
 @dataclass
@@ -40,6 +42,7 @@ class VariablesModelAssortment:
     psychological_thresholds: pd.DataFrame
     binary_feature_covariates: pd.DataFrame
     weight: np.ndarray
+    saturation_factor: np.ndarray
 
 
 @dataclass

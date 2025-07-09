@@ -43,4 +43,5 @@ class Promo(Pipeline):
             "binary_feature_parameters": model.binary_feature_parameters,
             "thresholds_parameters": model.thresholds_parameters,
             "non_linearity": model.non_linearity,
+            "saturation_efect": model.saturation_effect,
         }

@@ -40,6 +40,7 @@ class ProcessApt(Pipeline):
                     c.VAT,
                     c.DAT_REC_START,
                     c.DAT_REC_END,
+                    c.SHELFLIFE_STORE,
                 ]
             ],
             how="left",

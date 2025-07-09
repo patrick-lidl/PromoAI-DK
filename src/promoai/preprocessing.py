@@ -112,6 +112,7 @@ class Preprocessing(Pipeline):
                     c.TYPE,
                     c.ACTIVE_FLAG,
                     c.VAT,
+                    c.SHELFLIFE_STORE,
                 ]
             ],
             how="left",

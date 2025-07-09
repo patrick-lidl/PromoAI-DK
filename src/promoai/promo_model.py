@@ -1,3 +1,5 @@
+from typing import Optional
+
 import numpy as np
 import pandas as pd
 from mlflow.tracking.client import MlflowClient
@@ -31,6 +33,7 @@ class PromoModel:
         non_promo_price_in_out: DataFrame,
         mlflow_client: MlflowClient,
         mlflow_run_id: str,
+        feature_enablement: Optional[dict] = None,
         **kwargs,
     ) -> None:
         self.stan_settings = stan_settings
@@ -43,6 +46,7 @@ class PromoModel:
         self.value_to_round_to = value_to_round_to
         self.mlflow_client = mlflow_client
         self.mlflow_run_id = mlflow_run_id
+        self.feature_enablement = feature_enablement or {}
 
         self.products_in_scope: list[str] = []
 
@@ -54,6 +58,7 @@ class PromoModel:
 
         self.baseline_demand = baseline_demand
         df = preprocessed_data.copy()
+
         df = df[df[c.PURCHASES_PROMO] > 250]
 
         df = df.merge(baseline_demand, on=[c.SRC_ORIG_ITEM_NR, c.DATE], how="left", validate="1:1")
@@ -65,6 +70,8 @@ class PromoModel:
         df = df[df[c.UPLIFT] > 0]
         df = self._add_psychological_thresholds(df)
         df[c.OBSERVATION] = df[c.SRC_ORIG_ITEM_NR] + "_" + df[c.DATE].astype(str)
+
+        df = self.calculate_days_since_last_campaign(df)
         return df
 
     def train_pymc(self, input_df: DataFrame) -> tuple[dict[str, dict[str, DataFrame]], dict[str, DataFrame]]:
@@ -100,6 +107,7 @@ class PromoModel:
                 mapping_tables=mapping_tables,
                 mlflow_client=self.mlflow_client,
                 mlflow_run_id=self.mlflow_run_id,
+                feature_enablement=self.feature_enablement,
             )
 
             if category == ASSORTMENT:
@@ -232,6 +240,8 @@ class PromoModel:
         self.lp_generic_elasticity = output_by_parameter["lp_generic_elasticity"].copy()
         self.lp_generic_intercept = output_by_parameter["lp_generic_intercept"].copy()
 
+        self.saturation_effect = output_by_parameter["saturation_effect"].copy()
+
         # instead of saving whole dataframe we just save a value since it should be uncorrelated with each product
         self.non_linearity = pd.DataFrame([output_by_parameter["non_linearity"]["VALUE"].median()])
 
@@ -256,6 +266,19 @@ class PromoModel:
             ],
             [c.SRC_ORIG_ITEM_NR],
         )
+
+    def calculate_days_since_last_campaign(self, df: DataFrame) -> DataFrame:
+        """Calculates days since last campaign and saturation factor with category-level shelf life imputation."""
+
+        df = df.sort_values([c.SRC_ORIG_ITEM_NR, c.DATE])
+        df["DAYS_SINCE_LAST_CAMPAIGN"] = (df[c.DATE] - df.groupby(c.SRC_ORIG_ITEM_NR)[c.DATE].shift()).dt.days
+
+        df[c.SHELFLIFE_STORE] = df.groupby(c.CATEGORY_2)[c.SHELFLIFE_STORE].transform(lambda x: x.fillna(x.median()))
+
+        df["SATURATION_FACTOR"] = (1 - df["DAYS_SINCE_LAST_CAMPAIGN"] / df[c.SHELFLIFE_STORE]).clip(0, 1)
+        df["SATURATION_FACTOR"] = df["SATURATION_FACTOR"].fillna(0)
+
+        return df
 
     def predict(
         self,
@@ -289,4 +312,5 @@ class PromoModel:
             non_promo_price_in_out=self.non_promo_price_in_out,
             non_linearity=self.non_linearity,
             promo_potential_purchases_curve_by_category_days=self.promo_potential_purchases_curve_by_category_days,
+            saturation_effect=self.saturation_effect,
         )

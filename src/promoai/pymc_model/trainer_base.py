@@ -31,6 +31,7 @@ class TrainerBase(ABC):
         mapping_tables: dict[str, DataFrame],
         mlflow_client: MlflowClient,
         mlflow_run_id: str,
+        feature_enablement: dict[str, int],
     ):
         self.df = df
         self._priors = priors
@@ -44,6 +45,7 @@ class TrainerBase(ABC):
         self.trace = None
         self.mlflow_client = mlflow_client
         self.mlflow_run_id = mlflow_run_id
+        self.feature_enablement = feature_enablement
 
     # --- Abstract Properties ---
     @property

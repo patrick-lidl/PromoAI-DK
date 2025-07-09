@@ -43,6 +43,8 @@ class TrainerAssortment(TrainerBase):
             threshold_overall_sd=self._priors["THRESHOLD_OVERALL_SD"],
             threshold_sigma_mean=self._priors["THRESHOLD_SIGMA_MEAN"],
             threshold_sigma_sd=self._priors["THRESHOLD_SIGMA_SD"],
+            saturation_mean=self._priors["SATURATION_MEAN"],
+            saturation_sigma=self._priors["SATURATION_SIGMA"],
         )
 
     @property
@@ -54,6 +56,7 @@ class TrainerAssortment(TrainerBase):
             psychological_thresholds=self.df[self.psychological_thresholds],
             binary_feature_covariates=self.df[self.binary_features].fillna(0).astype(int),
             weight=self.exponential_decay ** ((self.df[c.DATE].max() - self.df[c.DATE]).dt.days / self.DAYS_IN_YEAR),
+            saturation_factor=self.df["SATURATION_FACTOR"],
         )
 
     @property
@@ -241,6 +244,33 @@ class TrainerAssortment(TrainerBase):
                 dims=c.PSYCHOLOGICAL_THRESHOLD,
             )
 
+            ##############
+            # Saturation #
+            ##############
+
+            row_to_category = self.df[get_encoded(c.CATEGORY_2)].values
+
+            saturation_factor_tensor = pm.MutableData("saturation_factor", self.df["SATURATION_FACTOR"].values)
+
+            # get category level effect
+            if self.feature_enablement.get("saturation_effect"):
+                saturation_effect = pm.Normal(
+                    "saturation_effect",
+                    mu=self.priors.saturation_mean,
+                    sigma=self.priors.saturation_sigma,
+                    dims=c.CATEGORY_2,
+                )
+            else:
+                num_categories = len(self.model_coords[c.CATEGORY_2])
+                saturation_effect = pm.Deterministic(
+                    "saturation_effect", pm.math.constant(np.zeros(num_categories)), dims=c.CATEGORY_2
+                )
+
+            # apply saturation factor to get per observation effect
+            saturation_term = pm.Deterministic(
+                "saturation_term", saturation_effect[row_to_category] * saturation_factor_tensor
+            )
+
             ###################
             # Binary Features #
             ###################
@@ -292,6 +322,7 @@ class TrainerAssortment(TrainerBase):
                 * self.variables.lp_promotion
                 + pm.math.dot(self.variables.psychological_thresholds, thresholds_parameters)  # type: ignore
                 + pm.math.dot(self.variables.binary_feature_covariates, binary_features)  # type: ignore
+                + saturation_term
             )
 
             y_obs = pm.Normal(  # noqa: F841

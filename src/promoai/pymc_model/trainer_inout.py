@@ -42,6 +42,7 @@ class TrainerInout(TrainerBase):
         output_by_category,
         mlflow_client: MlflowClient,
         mlflow_run_id: str,
+        feature_enablement: dict[str, int],
     ):
         super().__init__(
             df,
@@ -55,6 +56,7 @@ class TrainerInout(TrainerBase):
             mapping_tables,
             mlflow_client,
             mlflow_run_id,
+            feature_enablement,
         )
         self.output_by_category = output_by_category
 

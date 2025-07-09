@@ -60,6 +60,7 @@ def predict(
     non_promo_price_in_out: DataFrame,
     non_linearity: DataFrame,
     promo_potential_purchases_curve_by_category_days: DataFrame,
+    saturation_effect: DataFrame,
     cap_by_apt_amount: bool = True,
     predict_quantiles: bool = False,
     lower_interval: float = 0.1,
@@ -174,6 +175,22 @@ def predict(
 
         return out[[c.SRC_ORIG_ITEM_NR, c.DATE, c.PROMO_PRICE, c.DRAWS, c.PSYCHOLOGICAL_THRESHOLD_VALUE]]
 
+    def create_saturation_term(df: DataFrame, saturation_effect: DataFrame) -> pd.DataFrame:
+        df = df.sort_values([c.SRC_ORIG_ITEM_NR, c.DATE])
+
+        df["DAYS_SINCE_LAST_CAMPAIGN"] = (df[c.DATE] - df.groupby(c.SRC_ORIG_ITEM_NR)[c.DATE].shift()).dt.days
+
+        df[c.SHELFLIFE_STORE] = df.groupby(c.CATEGORY_2)[c.SHELFLIFE_STORE].transform(lambda x: x.fillna(x.median()))
+
+        df["SATURATION_FACTOR"] = (1 - df["DAYS_SINCE_LAST_CAMPAIGN"] / df[c.SHELFLIFE_STORE]).clip(0, 1)
+        df["SATURATION_FACTOR"] = df["SATURATION_FACTOR"].fillna(0)
+
+        df = df.merge(saturation_effect, on=c.CATEGORY_2, how="left")
+
+        df["SATURATION_TERM"] = df[c.SATURATION_FACTOR] * df[c.VALUE]
+
+        return df[[c.DATE, c.SRC_ORIG_ITEM_NR, c.DRAWS, "SATURATION_TERM"]]
+
     out = df.merge(baseline_demand, on=[c.SRC_ORIG_ITEM_NR, c.DATE], how="inner", validate="m:1")
 
     out = out.merge(
@@ -188,7 +205,12 @@ def predict(
     out[c.PRICE] = out["THEORETICAL_BASE_PRICE"].fillna(out[c.PRICE])
     out = out.drop(columns="THEORETICAL_BASE_PRICE")
 
-    tables = [func(df) for func in (create_thresholds, create_binary_features, create_elasticity_intercept)]
+    tables = [
+        create_thresholds(df),
+        create_binary_features(df),
+        create_elasticity_intercept(df),
+        create_saturation_term(df, saturation_effect),
+    ]
 
     for table in tables:
         out = out.merge(
@@ -198,6 +220,7 @@ def predict(
         )
 
     is_lp_promo = (~out[c.LIDL_PLUS_CATEGORY].isna()).astype(int)
+
     out[c.UPLIFT] = np.exp(
         out[c.PSYCHOLOGICAL_THRESHOLD_VALUE]
         + out[c.BINARY_FEATURES]
@@ -206,8 +229,8 @@ def predict(
         + (out[c.ELASTICITY] + out[c.ELASTICITY_LP_DEFLECTION] * is_lp_promo)
         * np.arcsinh(non_linearity.iloc[0, 0] * np.log(out[c.PROMO_PRICE] / out[c.PRICE]))
         / non_linearity.iloc[0, 0]
+        + out["SATURATION_TERM"]
     )
-        
 
     out = out.merge(
         promo_potential_purchases_curve_by_category_days,
