@@ -79,7 +79,7 @@ The focal point is modelling the price elasticity, and therefore the effect of p
 <i>latex format</i><br>
 \begin{align*}
 \text{LOG_UPLIFT} &\sim \mathcal{N}(\mu, \sigma') \\
-\mu &= 
+\mu &=
 \left(
 \left(
 \text{product_promo_elasticity}_{i} + \text{lp_product_promo_elasticity_deflection}_{i} \cdot \text{lp_promotion}
@@ -104,7 +104,11 @@ We opted to separate Assortment from (nat.) In_Out. Because of this, we can recy
 <u>Identical likelihood function:</u><br>
 For both models, In_Out and Assortment the same likelihood function is chosen. This simplifies the prediction step, since we dont have to distinguish between the item categories. It could be argued, that some parameters like the psychological threshold are not as intuitive for In_Out. For instance for In_Out the base price is a theoretical construct that the customer might not even have in mind.
 
--> TODO: @<0F2A681F-20B3-6814-BCD6-5AE15B647DFC>  please add docu on how base price for In/Out is created, maybe @<21CC35A5-B09C-6173-ABD0-E8A393BFA4F0> you can give insights here too
+<u>In/Out design</u><br>
+In the Assortment context, a clearly defined base price is available, making it straightforward to compare current prices against historical values. However, in In_Out, a base price is absent. To create consistency across datasets, we generate a synthetic base price. For example, suppose Lidl’s prices have increased by 10% over the past two years. In that case, a product sold at 20 SEK today would be recalibrated to a historical equivalent of 18 SEK. This adjustment enables the model to account not only for the relative discount but also for general pricing trends, ensuring that price elasticity estimates reflect both promotional actions and market dynamics. The synthetic base price is essential for aligning pricing measures and for making fair comparisons across time periods and datasets.
+
+Similarly, while the Assortment model benefits from data on baseline sales, the In_Out model lacks this measure. Without a consistent benchmark, comparing sales performance and predicting outcomes can be challenging. To address this, we establish a synthetic baseline that mirrors changes in overall purchase levels over time. For instance, if sales at Lidl have risen by 30% over the past four years, a promotion's impact measured today would be compounded by this growth trend. In practice, predictions made for the current period would be adjusted upward by 30% compared to historical figures. This synthetic baseline ensures that the model correctly benchmarks current performance against past activity, allowing adjustments that reflect the natural growth or decline in sales independent of promotional actions.
+
 
 <u>Hierarchical Bayesian Model:</u><br>
 Bayesian Models have a lot of properties that come in handy in our use case, and most of them are required due to the low number of observations (especially on item level; sometimes there are only 2-4 promotions per year). In contrast to tree-based learners you can include your own beliefs about parameters using priors and define the likelihood function explicitly. Moreover, the model returns not a point estimate, but a distribution from which you can draw a conclusion about the uncertainty for a given estimation.
@@ -129,6 +133,3 @@ Especially for groupings with very few observations, priors have a large impact.
 <u>Hierarchy</u><br>
 Partial pooling only has a value add, if the groupings are homogeoneous. For instance if I employ a hierarchical structure for the price change parameter, but the price elasticity within a item group is super heterogeneous, there no added value.
 Should be tested, whether there is a better hierarchical structure.
-
-
-
