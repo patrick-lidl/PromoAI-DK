@@ -1,6 +1,7 @@
 # Model Requirements
 
 - Item & Promotion Scope
+
   - Food only
   - PV's on assortment items
   - NAT In/Out
@@ -8,13 +9,13 @@
   - out-of-scope: overlapping promotions (normal and LP / "PV on PV") as well as other promotions, not named here (like Multibuy, ...)
 
 - Aggregation level
+
   - week (but allow different start and end dates)
   - country
 
-
 - Fast and dynamic prediction on a large set of prices
   - in the current setup, the prediction is being done on-the-fly for a single item, given
-multiple price points (standard price to 50% discount), since we want to display the whole price curve for an item
+    multiple price points (standard price to 50% discount), since we want to display the whole price curve for an item
   - currently the user can update the marketing actions as well as calendar week (--> different baseline estimation), which for every setting requires a new set of predictions from the model
 - Uplift prediction
   - we do not predict the actual promo volume, but only the uplift, which is then combined with the baseline estimate to calculate the estimated promotion volume
@@ -35,11 +36,12 @@ multiple price points (standard price to 50% discount), since we want to display
   - we employ a hierarchical model with the structure hyperprior -> WGI -> item. Therefore items with very few observations are highly influenced by the general WGI, but also show a high uncertainty. For items without any prior promotions, we use the posterior on WGI level to still be able to give an estimation.
 - Features:
 
-  - promo_price / price [**?type** @<Christoph Reiner> ],
+  - promo_price / price [float],
   - lidl plus promotion [binary],
   - psychological price thresholds [binary],
   - marketing (tv, billboard, ...) [binary],
   - salary week [binary]
-  - ...could be nextended in the future
+  - ...could be extended in the future
+
 - Target:
   - We do not want to train the model on the actual purchases during a promotion, but rather on the amount that we could have sold, if retrospectively we would have had optimal promo volume. As of now, we estimate the value of "potential purchases" using a heuristic, to correct the purchases for OOS situations, and are currently also working on an improvement on that heuristic.
