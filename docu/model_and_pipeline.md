@@ -86,7 +86,7 @@ The focal point is modelling the price elasticity, and therefore the effect of p
 
 ## Likelihood Function
 
-<img src="./.attachments/likelihood_function.png" width="1000"/>
+![image.png](./.attachments/likelihood_function.png =1000x)
 
 <br>
 
