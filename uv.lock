@@ -2195,7 +2195,7 @@ wheels = [
 
 [[package]]
 name = "promoai"
-version = "6.3.0"
+version = "6.3.3"
 source = { editable = "." }
 dependencies = [
     { name = "colorlog" },

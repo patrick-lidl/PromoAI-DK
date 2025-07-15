@@ -201,3 +201,5 @@ src/flux_driver/plots
 /private/
 private
 /dev_data/
+
+test_model/data/
