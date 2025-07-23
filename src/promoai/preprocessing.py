@@ -203,14 +203,11 @@ class Preprocessing(Pipeline):
             c.CAMPAIGN_TYPE,
             c.CAMPAIGN_AMOUNT,
             c.IN_AD,
-            c.BILLBOARD,
-            c.GABLE,
-            c.TV,
-            c.PAGE_ONE,
             c.COMMENT,
             c.START_DAY,
             c.END_DAY,
             c.LIDL_PLUS_CATEGORY,
+            *self.config.get("apt_feature_columns", [c.BILLBOARD, c.GABLE, c.TV, c.PAGE_ONE]),
         ]
 
         df = df.merge(apt_promo_extract[_APT_COLUMNS], how="left", on=[c.SRC_ORIG_ITEM_NR, c.DATE], validate="1:1")

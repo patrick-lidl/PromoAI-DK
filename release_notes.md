@@ -20,3 +20,9 @@
 ### Features
 
 - Added support for duckdb and transitioned PromoPotential from pandas to duckdb due to very high memory requirements
+
+## v7.1.0 (2025-07-23)
+
+### Features
+
+- Add separarate configuration for APT features during the preprocessing, to make this selection dynamic.

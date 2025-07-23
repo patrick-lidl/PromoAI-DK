@@ -1,0 +1,6 @@
+# If you are adding another feature in the APT ProcessAPT pipeline, register it here.
+apt_feature_columns:
+  - BILLBOARD
+  - GABLE
+  - TV
+  - PAGE_ONE
