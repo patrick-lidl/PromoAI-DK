@@ -10,3 +10,13 @@
 ### Documentation
 
 - Added release_notes.md
+
+## v7.0.0 (2025-07-09)
+
+### General
+
+- Upgrade python to 3.11 - 3.12 to match required packages
+
+### Features
+
+- Added support for duckdb and transitioned PromoPotential from pandas to duckdb due to very high memory requirements
