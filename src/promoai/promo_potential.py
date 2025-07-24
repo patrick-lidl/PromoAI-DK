@@ -174,6 +174,24 @@ class PromoPotential(Pipeline):
             .withColumn("CENSORED", F.col("HIGHEST_WEEKLY_VALUE") * 0.1 > F.col(c.PURCHASES))
         )
 
+        _CENSORED_STORES_THRESHOLD = 0.8
+        # A country level out-of-stock situation given an item is defined as 80% of stores experiencing at least
+        # one censored day during the week
+        # This is to avoid having a large amount of potential purchases, even though only a small number
+        # of stores experienced an OOS situation, and its most likely caused by suboptimal allocation to the stores
+
+        censored_stores_share = (
+            sdf.groupBy(c.STORE_ID, c.YEAR_WEEK, c.SRC_ORIG_ITEM_NR)
+            .agg(F.max("CENSORED").alias("WEEK_IS_CENSORED"))
+            .groupBy(c.YEAR_WEEK, c.SRC_ORIG_ITEM_NR)
+            .agg((F.sum("WEEK_IS_CENSORED") / F.count("*")).alias("CENSORED_STORES_SHARE"))
+            .withColumn(
+                "COUNTRY_LEVEL_OOS",
+                F.when(F.col("CENSORED_STORES_SHARE") >= _CENSORED_STORES_THRESHOLD, 1).otherwise(0),
+            )
+            .drop("CENSORED_STORES_SHARE")
+        )
+
         store_promo_weeks_never_censored = (
             sdf.withColumn(
                 "WEEK_IS_CENSORED",
@@ -209,15 +227,16 @@ class PromoPotential(Pipeline):
 
         sdf = (
             sdf.join(aggregated.alias("aggregated"), on=[c.STORE_ID, c.SRC_ORIG_ITEM_NR, c.YEAR_WEEK])
+            .join(censored_stores_share.alias("censored_stores"), on=[c.SRC_ORIG_ITEM_NR, c.YEAR_WEEK])
             .withColumn(
                 c.POTENTIAL_PURCHASES,
                 (
-                    F.when(F.col("CENSORED"), F.col(c.POTENTIAL_PURCHASES) * F.col(c.CURVE)).otherwise(
-                        F.col(c.PURCHASES)
-                    )
+                    F.when(
+                        F.col("CENSORED") & F.col("COUNTRY_LEVEL_OOS"),
+                        F.col(c.POTENTIAL_PURCHASES) * F.col(c.CURVE),
+                    ).otherwise(F.col(c.PURCHASES))
                 ),
             )
-            .withColumn(c.POTENTIAL_PURCHASES, F.expr(f"CAST(ROUND({c.POTENTIAL_PURCHASES}, 4) as FLOAT)"))
-        )  # drop unnecessary decimals and cast to save memory
+        )
 
         return sdf, curve
