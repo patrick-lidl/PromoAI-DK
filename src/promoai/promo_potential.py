@@ -174,7 +174,6 @@ class PromoPotential(Pipeline):
             .withColumn("CENSORED", F.col("HIGHEST_WEEKLY_VALUE") * 0.1 > F.col(c.PURCHASES))
         )
 
-        _CENSORED_STORES_THRESHOLD = 0.8
         # A country level out-of-stock situation given an item is defined as 80% of stores experiencing at least
         # one censored day during the week
         # This is to avoid having a large amount of potential purchases, even though only a small number
@@ -187,7 +186,9 @@ class PromoPotential(Pipeline):
             .agg((F.sum("WEEK_IS_CENSORED") / F.count("*")).alias("CENSORED_STORES_SHARE"))
             .withColumn(
                 "COUNTRY_LEVEL_OOS",
-                F.when(F.col("CENSORED_STORES_SHARE") >= _CENSORED_STORES_THRESHOLD, 1).otherwise(0),
+                F.when(
+                    F.col("CENSORED_STORES_SHARE") >= self.config.get("censored_stores_threshold", 0.8), 1
+                ).otherwise(0),
             )
             .drop("CENSORED_STORES_SHARE")
         )
