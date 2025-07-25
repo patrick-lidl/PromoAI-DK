@@ -238,6 +238,7 @@ class PromoPotential(Pipeline):
                     ).otherwise(F.col(c.PURCHASES))
                 ),
             )
+            .withColumn(c.POTENTIAL_PURCHASES, F.expr(f"CAST(ROUND({c.POTENTIAL_PURCHASES}, 4) as FLOAT)"))
         )
 
         return sdf, curve
