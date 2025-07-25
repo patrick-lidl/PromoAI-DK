@@ -188,6 +188,9 @@ class PromoPotential(Pipeline):
             .agg(F.mean(c.PURCHASES).alias(c.CURVE))
             .withColumn("CURVE_SUM", F.expr(f"SUM({c.CURVE}) OVER (PARTITION BY {c.SRC_ORIG_ITEM_NR}, {c.YEAR_WEEK})"))
             .withColumn(c.CURVE, F.col(c.CURVE) / F.col("CURVE_SUM"))
+            .withColumn(
+                c.CURVE, F.expr(f"CAST(ROUND({c.CURVE}, 4) as FLOAT)")
+            )  # drop unnecessary decimals and cast to save memory
             .drop("CURVE_SUM")
         )
 
@@ -204,9 +207,17 @@ class PromoPotential(Pipeline):
             .drop(c.CURVE, c.PURCHASES)
         )
 
-        sdf = sdf.join(aggregated.alias("aggregated"), on=[c.STORE_ID, c.SRC_ORIG_ITEM_NR, c.YEAR_WEEK]).withColumn(
-            c.POTENTIAL_PURCHASES,
-            (F.when(F.col("CENSORED"), F.col(c.POTENTIAL_PURCHASES) * F.col(c.CURVE)).otherwise(F.col(c.PURCHASES))),
-        )
+        sdf = (
+            sdf.join(aggregated.alias("aggregated"), on=[c.STORE_ID, c.SRC_ORIG_ITEM_NR, c.YEAR_WEEK])
+            .withColumn(
+                c.POTENTIAL_PURCHASES,
+                (
+                    F.when(F.col("CENSORED"), F.col(c.POTENTIAL_PURCHASES) * F.col(c.CURVE)).otherwise(
+                        F.col(c.PURCHASES)
+                    )
+                ),
+            )
+            .withColumn(c.POTENTIAL_PURCHASES, F.expr(f"CAST(ROUND({c.POTENTIAL_PURCHASES}, 4) as FLOAT)"))
+        )  # drop unnecessary decimals and cast to save memory
 
         return sdf, curve

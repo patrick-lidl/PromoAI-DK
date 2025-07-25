@@ -26,3 +26,9 @@
 ### Features
 
 - Add separarate configuration for APT features during the preprocessing, to make this selection dynamic.
+
+## v7.1.1 (2025-07-24)
+
+### Fix
+
+- PromoPotential: Cast CURVE and POTENTIAL_PURCHASES from double to float and round to 4 decimals to reduce memory requirements
