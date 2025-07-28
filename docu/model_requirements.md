@@ -19,7 +19,7 @@
   - currently the user can update the marketing actions as well as calendar week (--> different baseline estimation), which for every setting requires a new set of predictions from the model
 - Uplift prediction
   - we do not predict the actual promo volume, but only the uplift, which is then combined with the baseline estimate to calculate the estimated promotion volume
-  - therefore the uplift models require and depend on a baseline estimation.
+  - therefore the uplift models require and depend on a baseline estimation (see next chapter Baseline Demand Requirements).
 - Smooth price elasticity curve
   - Due to our approach, we can estimate a smooth price elasticity curve. Big jumps for different prices will probably reduce the credibility for the planner
 - Model Interpretability
@@ -45,3 +45,11 @@
 
 - Target:
   - We do not want to train the model on the actual purchases during a promotion, but rather on the amount that we could have sold, if retrospectively we would have had optimal promo volume. As of now, we estimate the value of "potential purchases" using a heuristic, to correct the purchases for OOS situations, and are currently also working on an improvement on that heuristic.
+
+
+# Baseline Demand Requirements
+- Forecast horizon: 12 months (because of long-term planning), but first 5 months accuracy is most important 
+- Aggregation by time: Week level
+- Aggregation by location: Country level 
+- Aggregation by subject: Item level
+
