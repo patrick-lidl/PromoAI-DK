@@ -1,6 +1,6 @@
 [project]
 name = "promoai"
-version = "7.1.1"
+version = "7.1.2"
 authors = [
     { name = "Felix Martinsson", email = "felix.martinsson@lidl.se" },
     { name = "Eric Henri Fischer ", email = "eric_henri.fischer@lidl.com" },
@@ -30,11 +30,8 @@ training = [
 infrastructure = ["infrastructure_api>=7.1.0"]
 
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-[tool.hatch.build.targets.wheel]
-packages = ["src/promoai"]
+requires = ["uv_build>=0.8.0,<0.9"]
+build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
