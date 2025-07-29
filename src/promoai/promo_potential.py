@@ -187,7 +187,7 @@ class PromoPotential(Pipeline):
             .withColumn(
                 "COUNTRY_LEVEL_OOS",
                 F.when(
-                    F.col("CENSORED_STORES_SHARE") >= self.config.get("censored_stores_threshold", 0.9),
+                    F.col("CENSORED_STORES_SHARE") > self.config.get("censored_stores_threshold", 0),
                     1,
                 ).otherwise(0),
             )

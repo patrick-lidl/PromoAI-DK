@@ -6,4 +6,4 @@ days_of_week_stores_opened: # Check for your country
   - FRI
   - SAT
   - SUN
-censored_stores_threshold: 0.9
+censored_stores_threshold: 0
