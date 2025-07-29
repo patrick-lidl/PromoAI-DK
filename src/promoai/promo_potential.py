@@ -183,7 +183,7 @@ class PromoPotential(Pipeline):
             sdf.groupBy(c.STORE_ID, c.YEAR_WEEK, c.SRC_ORIG_ITEM_NR)
             .agg(F.max("CENSORED").alias("WEEK_IS_CENSORED"))
             .groupBy(c.YEAR_WEEK, c.SRC_ORIG_ITEM_NR)
-            .agg((F.sum("WEEK_IS_CENSORED") / F.count("*")).alias("CENSORED_STORES_SHARE"))
+            .agg((F.sum("WEEK_IS_CENSORED") / F.count("WEEK_IS_CENSORED")).alias("CENSORED_STORES_SHARE"))
             .withColumn(
                 "COUNTRY_LEVEL_OOS",
                 F.when(
