@@ -234,7 +234,14 @@ class PromoPotential(Pipeline):
                 c.POTENTIAL_PURCHASES,
                 (
                     F.when(
-                        F.col("CENSORED") & F.col("COUNTRY_LEVEL_OOS"),
+                        F.col("CENSORED")
+                        & F.col("COUNTRY_LEVEL_OOS")
+                        # TODO:
+                        # For weeks, where 100% of stores are censored, the potential purchases cannot be calculated
+                        # For now resolve by using PURCHASES in those cases, but this should be improved,
+                        # because especially in those cases, the POTENTIAL_PURCHASES are relevant
+                        & ~F.col(c.POTENTIAL_PURCHASES).isNull()
+                        & ~F.col(c.CURVE).isNull(),
                         F.col(c.POTENTIAL_PURCHASES) * F.col(c.CURVE),
                     ).otherwise(F.col(c.PURCHASES))
                 ),
