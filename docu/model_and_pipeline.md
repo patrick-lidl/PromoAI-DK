@@ -49,6 +49,20 @@ The focus of the model is on price elasticities, and then controlling for other 
 
 Currently we dont have more features available, but new features should always be considered and tested. One caveat that has to be kept in mind is, that for promotion, especially on item level, there is not much data available. Therefore adding a lot of features increases the risk of overfitting.
 
+## Model Granularity
+
+### Current Situation
+
+We train and predict on a weekly level.
+
+### Design Decision
+
+In the end, the business requires the predictions on a country-week level, so generally speaking, a prediction on daily level is not required. We also estimate a sales curve for all days of the week, which still makes it possible, to drill down on daily level, if required.
+
+Plainly speaking, since we are required to predict on a weekly level, we are most likely to get the best results using a weekly granularity.
+
+One reason for this is, that daily data comprises random variation between the days of the week, which is equalized when aggregating over the days of the week, and therefore will not bias our model.
+
 ## Model Training / Deployment / Registry
 
 ### Current Situation
