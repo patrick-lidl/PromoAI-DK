@@ -1,6 +1,6 @@
 [project]
 name = "promoai"
-version = "7.1.4"
+version = "7.1.5"
 authors = [
     { name = "Felix Martinsson", email = "felix.martinsson@lidl.se" },
     { name = "Eric Henri Fischer ", email = "eric_henri.fischer@lidl.com" },
@@ -27,7 +27,7 @@ training = [
     "seaborn>=0.13.2",
     "duckdb==1.3.1",
 ]
-infrastructure = ["infrastructure_api>=7.5.1"]
+infrastructure = ["infrastructure_api>=7.5.2"]
 
 [build-system]
 requires = ["uv_build>=0.8.0,<0.9"]

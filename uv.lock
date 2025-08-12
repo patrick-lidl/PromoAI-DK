@@ -1,5 +1,5 @@
 version = 1
-revision = 4
+revision = 5
 requires-python = ">=3.11, <=3.12"
 resolution-markers = [
     "python_full_version >= '3.12' and sys_platform != 'win32'",
@@ -978,7 +978,7 @@ wheels = [
 
 [[package]]
 name = "infrastructure-api"
-version = "7.5.1"
+version = "7.5.2"
 source = { registry = "https://schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple" }
 dependencies = [
     { name = "azure-identity" },
@@ -999,7 +999,7 @@ dependencies = [
     { name = "types-pyyaml" },
 ]
 wheels = [
-    { url = "https://schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/infrastructure-api/7.5.1/infrastructure_api-7.5.1-py3-none-any.whl", hash = "sha256:e386890a5449d82ec3b55777e74900e299aaac74052d4a341b4569300ebd2937" },
+    { url = "https://schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/infrastructure-api/7.5.2/infrastructure_api-7.5.2-py3-none-any.whl", hash = "sha256:c3c1ea1ae71bc6ef98ab5d6dc1f29eb673be9b509e063679bd0b392bc514f38f" },
 ]
 
 [[package]]
@@ -1954,7 +1954,7 @@ wheels = [
 
 [[package]]
 name = "promoai"
-version = "7.1.4"
+version = "7.1.5"
 source = { editable = "." }
 dependencies = [
     { name = "colorlog" },
@@ -1993,7 +1993,7 @@ requires-dist = [
     { name = "colorlog", specifier = ">=6.9.0,<7.0.0" },
     { name = "duckdb", marker = "extra == 'training'", specifier = "==1.3.1" },
     { name = "holidays", specifier = ">=0.68,<0.69" },
-    { name = "infrastructure-api", marker = "extra == 'infrastructure'", specifier = ">=7.5.1" },
+    { name = "infrastructure-api", marker = "extra == 'infrastructure'", specifier = ">=7.5.2" },
     { name = "mlflow", marker = "extra == 'training'", specifier = ">=2.16.2" },
     { name = "neural-wrapper", marker = "extra == 'training'", specifier = ">=1.1.6" },
     { name = "neuralprophet", marker = "extra == 'training'", specifier = ">=0.9.0,<1.0.0" },
