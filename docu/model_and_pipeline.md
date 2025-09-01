@@ -31,6 +31,12 @@ Potential Purchases Heuristic:
 8. The aggregated df is merged back to the original df. The final potential purchases are set to the sales, if the censored value is false, else its calculated as potential purchases times the sales curve. This step is required to go back from week to day level. In this case, the previously calculated sales curve is used, to get the daily potential sales from the weekly potential sales.<br>
    E.g. weekly_potential_purchases \* 0.4
 
+<u>APT Data:</u><br>
+The aicorporate table "promotionitem" is used as source for APT data ([documentation](https://confluence.schwarz/display/AN/APT)).
+
+### Limitations:
+Regionalized promotions can not be evaluated correctly with the current version of promotionitem, as there are some relevant ADP elements that have not been added the table yet.
+
 ### Improvements
 
 Identification of OOS situations and calculation of potential purchases. It should be discussed, if we should only extend the actual purchases by purchases that were caused by ordering too few items. Some OOS situations might be caused by supply chain issues, incorrect stock allocation, etc.. Ordering more items, will not improve / or worst case amplify those issues. (--> [ticket](https://dev.azure.com/schwarzit-chicago/schwarzit.uapc-promoai/_boards/board/t/schwarzit.uapc-promoai%20Team/Stories?workitem=15607))
