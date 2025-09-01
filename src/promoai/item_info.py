@@ -1,3 +1,5 @@
+import logging
+
 import numpy as np
 import pandas as pd
 from infrastructure_api import Pipeline
@@ -8,20 +10,19 @@ from promoai.constants import (
     ADJUSTED_END_DATE_RANGE,
     ASSORTMENT,
     FLOWERS,
-    FLOWERS_OLD_NAME,
     FOOD_THEMEN,
     FRUIT_VEG,
-    FRUIT_VEG_OLD_NAME,
     IN_OUT,
     NON_FOOD,
-    NON_FOOD_OLD_NAME,
-    SEASON,
     SNOWFLAKE_END_DATE_RANGE,
 )
 
 
 class ItemInfo(Pipeline):
     tables_to_save_on_snowflake = ["item_info", "active_item_info"]
+
+    ARTICLES_TO_REMOVE = ["Ausgelistet", "Test-Artikel", "DELETED"]
+    RENAME_CATEGORIES = {"Non-Food Aktion / Spezial": NON_FOOD, "Obst & Gemüse": FRUIT_VEG, "Blumen": FLOWERS}
 
     def run_content(
         self,
@@ -74,54 +75,7 @@ class ItemInfo(Pipeline):
 
         return active
 
-    @staticmethod
-    def add_seasonality(df, seasonality_processed):
-        # TODO: propagate to earlier
-        starting_rows = seasonality_processed.groupby(c.SRC_ORIG_ITEM_NR)[c.DATE_VALID_FROM].min().reset_index()
-        starting_rows[c.DATE_VALID_TO] = starting_rows[c.DATE_VALID_FROM] - pd.Timedelta(days=1)
-        starting_rows[c.DATE_VALID_FROM] = df[c.DAT_REC_START].min()
-
-        ending_rows = seasonality_processed.groupby(c.SRC_ORIG_ITEM_NR)[c.DATE_VALID_TO].max().reset_index()
-        ending_rows[c.DATE_VALID_FROM] = ending_rows[c.DATE_VALID_TO] + pd.Timedelta(days=1)
-        ending_rows[c.DATE_VALID_TO] = df[c.DAT_REC_END].max()
-
-        seasonality_processed = pd.concat(
-            [seasonality_processed, starting_rows, ending_rows], ignore_index=True
-        ).sort_values([c.SRC_ORIG_ITEM_NR, c.DATE_VALID_FROM])
-
-        df = df.merge(
-            seasonality_processed.rename(
-                columns={
-                    c.DATE_VALID_FROM: "DATE_FROM_SEASON",
-                    c.DATE_VALID_TO: "DATE_TO_SEASON",
-                }
-            ),
-            how="left",
-            on=[c.SRC_ORIG_ITEM_NR],
-            validate="m:m",
-        )
-
-        # adjust date from/to season to min/max of dat_rec_start/end
-        df["DATE_FROM_SEASON"] = df[["DATE_FROM_SEASON", c.DAT_REC_START]].max(axis=1)
-        df["DATE_TO_SEASON"] = df[["DATE_TO_SEASON", c.DAT_REC_END]].min(axis=1)
-
-        # drop dat rec start/end and rename to dat rec start/end
-        df = df.drop(columns=["DAT_REC_START", "DAT_REC_END"]).rename(
-            columns={
-                "DATE_FROM_SEASON": c.DAT_REC_START,
-                "DATE_TO_SEASON": c.DAT_REC_END,
-            }
-        )
-
-        is_season = ~df["SEASON_NAME"].isna()
-        df["CATEGORY_1_NO_SEASON"] = df[c.CATEGORY_1]
-        df[c.CATEGORY_1] = df[c.CATEGORY_1].where(~is_season, SEASON)
-        df[c.CATEGORY_2] = df[c.CATEGORY_2].where(~is_season, df[c.SEASON_NAME])
-
-        return df
-
-    @staticmethod
-    def preprocess_item_type(item_type: DataFrame) -> DataFrame:
+    def preprocess_item_type(self, item_type: DataFrame) -> DataFrame:
         item_type["DAT_REC_END"] = (
             item_type["DAT_REC_END"]
             .where(
@@ -134,10 +88,10 @@ class ItemInfo(Pipeline):
         item_type["DAT_REC_END"] = pd.to_datetime(item_type["DAT_REC_END"])
         item_type["DAT_REC_START"] = pd.to_datetime(item_type["DAT_REC_START"])
 
-        item_type = item_type[~item_type["BUYING_LIST_TYPE_DESC"].str.contains("Ausgelistet")]
+        item_type = item_type[~item_type["BUYING_LIST_TYPE_DESC"].str.contains("|".join(self.ARTICLES_TO_REMOVE))]
 
         item_type[c.TYPE] = np.where(
-            item_type["BUYING_LIST_TYPE_DESC"].str.contains("Normalsortiment|Saison"),
+            item_type["BUYING_LIST_TYPE_DESC"].str.contains("Normalsortiment|Saison|Neu-Einlistung"),
             ASSORTMENT,
             None,  # type:ignore
         )
@@ -147,18 +101,15 @@ class ItemInfo(Pipeline):
             item_type[c.TYPE],
         )
 
-        item_type = item_type.sort_values(["SRC_ORIG_ITEM_NR", c.DAT_REC_START, c.TYPE])
+        if (mask := item_type[c.TYPE].isna()).any():
+            distinct_vals = item_type.loc[mask, "BUYING_LIST_TYPE_DESC"].unique()
+            logging.info(
+                f"""Warning: For BUYING_LIST_TYPE_DESC values {distinct_vals}, no logic is implemented.
+                Treating them as {ASSORTMENT}."""
+            )
+            item_type.loc[mask, c.TYPE] = ASSORTMENT
 
-        item_type[c.TYPE] = item_type.groupby([c.SRC_ORIG_ITEM_NR])[c.TYPE].bfill()
-
-        # fix only articles with NA type are articles with only neu-einlistung
-        all_null = item_type.groupby(c.SRC_ORIG_ITEM_NR)[c.TYPE].apply(lambda x: all(pd.isna(x))).reset_index()
-        all_null = all_null[all_null[c.TYPE]]
-        all_null["ALL_NULL"] = True
-        all_null = all_null.drop(columns=["TYPE"])
-        item_type = item_type.merge(all_null, how="left")
-        item_type[c.TYPE] = item_type[c.TYPE].where(~item_type["ALL_NULL"].fillna(False), ASSORTMENT)
-        item_type = item_type.drop(columns="ALL_NULL")
+        item_type = item_type.sort_values([c.SRC_ORIG_ITEM_NR, c.DAT_REC_START, c.TYPE])
 
         item_type["DIFFERENT_THAN_PREVIOUS"] = 1 - (
             item_type[c.TYPE] == item_type.groupby([c.SRC_ORIG_ITEM_NR])[c.TYPE].shift()
@@ -210,30 +161,23 @@ class ItemInfo(Pipeline):
         )
 
         if not inconsistent_articles.empty:
-            inconsistent_article = ItemInfo.process_inconsistent_articles(item_type, inconsistent_articles)
+            inconsistent_article = self.process_inconsistent_articles(item_type, inconsistent_articles)
             item_type = pd.concat([consistent_articles, inconsistent_article], ignore_index=True)
         else:
             item_type = consistent_articles
 
-        item_type["last_dat_rec_end"] = item_type.groupby([c.SRC_ORIG_ITEM_NR])[c.DAT_REC_END].shift() + pd.Timedelta(
+        item_type["LAST_DAT_REC_END"] = item_type.groupby([c.SRC_ORIG_ITEM_NR])[c.DAT_REC_END].shift() + pd.Timedelta(
             days=1
         )
-        item_type[c.DAT_REC_START] = item_type[[c.DAT_REC_START, "last_dat_rec_end"]].max(axis=1)
+        item_type[c.DAT_REC_START] = item_type[[c.DAT_REC_START, "LAST_DAT_REC_END"]].max(axis=1)
         item_type = item_type[item_type[c.DAT_REC_START] <= item_type[c.DAT_REC_END]]
-        item_type = item_type.drop(columns="last_dat_rec_end")
+        item_type = item_type.drop(columns="LAST_DAT_REC_END")
 
         return item_type
 
-    @staticmethod
-    def create_categories(item_info: DataFrame) -> DataFrame:
-        rename_columns = {
-            NON_FOOD: NON_FOOD_OLD_NAME,
-            FRUIT_VEG: FRUIT_VEG_OLD_NAME,
-            FLOWERS: FLOWERS_OLD_NAME,
-        }
-
+    def create_categories(self, item_info: DataFrame) -> DataFrame:
         item_info[c.CATEGORY_1] = np.nan
-        for new_name, old_name in rename_columns.items():
+        for old_name, new_name in self.RENAME_CATEGORIES.items():
             item_info[c.CATEGORY_1] = item_info[c.CATEGORY_1].where(item_info[c.ITEM_GROUP] != old_name, new_name)
 
         item_info[c.CATEGORY_1] = item_info[c.CATEGORY_1].fillna(item_info[c.TYPE])
@@ -246,20 +190,10 @@ class ItemInfo(Pipeline):
 
         return item_info
 
-    @staticmethod
-    def remove_inconsistencies_item_info(item_info: DataFrame):
-        item_info = item_info.sort_values(by=[c.SRC_ORIG_ITEM_NR, c.DAT_REC_START, c.DAT_REC_END])
-        item_info["LAST_DAT_REC_END"] = item_info.groupby([c.SRC_ORIG_ITEM_NR])[c.DAT_REC_END].shift() + pd.Timedelta(
-            days=1
-        )
-        item_info[c.DAT_REC_START] = item_info[[c.DAT_REC_START, "LAST_DAT_REC_END"]].max(axis=1)
-        return item_info
-
-    @staticmethod
-    def process_inconsistent_articles(item_type: DataFrame, inconsistent_articles: DataFrame) -> DataFrame:
+    def process_inconsistent_articles(self, item_type: DataFrame, inconsistent_articles: DataFrame) -> DataFrame:
         inconsistent_articles = item_type.merge(inconsistent_articles, how="inner", on=c.SRC_ORIG_ITEM_NR)
 
-        LAST_DAY = pd.to_datetime("2023-02-01")
+        LAST_DAY = self.train_date + pd.Timedelta(days=7)
         inconsistent_articles[c.DAT_REC_END] = inconsistent_articles[c.DAT_REC_END].clip(upper=LAST_DAY)
 
         inconsistent_articles[c.DATE] = inconsistent_articles.apply(
