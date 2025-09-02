@@ -8,7 +8,11 @@ import promoai.columns as c
 from promoai.utils import convert_bulk_str_to_int, get_salary_week
 
 
-def fill_missing_value_with_generic(data: DataFrame, item_value: DataFrame, generic_value: DataFrame):
+def fill_missing_value_with_generic(
+    data: DataFrame,
+    item_value: DataFrame,
+    generic_value: DataFrame,
+):
     items_without_value = (
         data[[c.CATEGORY_2, c.SRC_ORIG_ITEM_NR]]
         .drop_duplicates()
@@ -30,7 +34,7 @@ def aggregate_to_quantiles(
 ) -> DataFrame:
     out_data = (
         out_data.groupby([c.DATE, c.SRC_ORIG_ITEM_NR, c.PROMO_PRICE])[[c.UPLIFT, c.PURCHASES_PROMO, c.BASELINE]]
-        .quantile([lower_interval, 0.5, upper_interval] if predict_quantiles else [0.5])
+        .quantile([lower_interval, 0.5, upper_interval] if predict_quantiles else [0.5])  # type: ignore
         .reset_index()
     )
     return out_data.rename(columns={[column for column in out_data.columns if "level_" in column][0]: c.QUANTILE})
@@ -64,6 +68,8 @@ def predict(
     predict_quantiles: bool = False,
     lower_interval: float = 0.1,
     upper_interval: float = 0.9,
+    pooling_config: dict[str, dict[str, str]] | None = None,
+    censor_uplift_threshold: float | None = None,  # set to 1 if you want at least positive uplift
 ) -> DataFrame:
     thresholds_parameters.columns = [
         int(column) if isinstance(column, str) and column.isdigit() else column
@@ -90,6 +96,15 @@ def predict(
         ],
         [c.SRC_ORIG_ITEM_NR],
     )[0][c.SRC_ORIG_ITEM_NR]  # check if there was a type conversion in the first object ("df") for the item nr col
+
+    def category_2_pooling(df: DataFrame, pooling_config: dict[str, dict[str, str]] | None) -> DataFrame:
+        """Replace values in CATEGORY_2 column, based on pooling map"""
+
+        if pooling_config and (pooling_map := pooling_config.get(c.CATEGORY_2, None)):
+            df[c.CATEGORY_2] = df[c.CATEGORY_2].replace(pooling_map)
+            return df
+
+        return df
 
     def create_elasticity_intercept(df: DataFrame) -> DataFrame:
         def _merge_elasticities(dfs: list[DataFrame], **merge_kwargs) -> DataFrame:
@@ -188,6 +203,10 @@ def predict(
     out[c.PRICE] = out["THEORETICAL_BASE_PRICE"].fillna(out[c.PRICE])
     out = out.drop(columns="THEORETICAL_BASE_PRICE")
 
+    # Apply category pooling at this stage,
+    # so that CATEGORY_2 that is in return dataframe is still identical to input dataframe
+    out = category_2_pooling(df=out, pooling_config=pooling_config)
+
     tables = [func(df) for func in (create_thresholds, create_binary_features, create_elasticity_intercept)]
 
     for table in tables:
@@ -205,9 +224,8 @@ def predict(
         + out[c.ELASTICITY_INTERCEPT_LP_DEFLECTION] * is_lp_promo
         + (out[c.ELASTICITY] + out[c.ELASTICITY_LP_DEFLECTION] * is_lp_promo)
         * np.arcsinh(non_linearity.iloc[0, 0] * np.log(out[c.PROMO_PRICE] / out[c.PRICE]))
-        / non_linearity.iloc[0, 0]
+        / non_linearity.iloc[0, 0]  # type: ignore
     )
-        
 
     out = out.merge(
         promo_potential_purchases_curve_by_category_days,
@@ -216,6 +234,9 @@ def predict(
         validate="m:1",
     )
     out[c.UPLIFT] = 1 + (out[c.UPLIFT] - 1) * out[c.CURVE].abs()
+
+    if censor_uplift_threshold is not None:
+        out[c.UPLIFT] = out[c.UPLIFT].clip(lower=censor_uplift_threshold)
 
     out[c.PURCHASES_PROMO] = out[c.BASELINE] * out[c.UPLIFT]
 

@@ -75,7 +75,8 @@ required_kollis_in_ad:
   BEMERKUNG_WG_1: 67
   BEMERKUNG_WG_2: 71
   BEMERKUNG_WG_3: 67
-category_to_pool_with_other_category:
-  {}
-  # example:
-  # Frischfisch: Geflügel/Fleisch
+# Pooling can be benefitial for homogeneous categories, where one category lacks observations
+pooling_config: {}
+# example:
+# CATEGORY_2
+#   Frischfisch: Geflügel/Fleisch

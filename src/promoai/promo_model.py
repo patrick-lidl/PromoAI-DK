@@ -31,6 +31,7 @@ class PromoModel:
         non_promo_price_in_out: DataFrame,
         mlflow_client: MlflowClient,
         mlflow_run_id: str,
+        pooling_config: dict[str, dict[str, str]] | None = None,
         **kwargs,
     ) -> None:
         self.stan_settings = stan_settings
@@ -48,6 +49,8 @@ class PromoModel:
 
         self.promo_potential_purchases_curve_by_category_days = promo_potential_purchases_curve_by_category_days
         self.non_promo_price_in_out = non_promo_price_in_out
+
+        self.pooling_config = pooling_config if pooling_config is not None else dict()
 
     def prepare_data(self, baseline_demand: DataFrame, preprocessed_data: DataFrame) -> DataFrame:
         """Prepare data for training by filtering and merging with baseline_demand as well as calculating features"""
@@ -68,6 +71,9 @@ class PromoModel:
         return df
 
     def train_pymc(self, input_df: DataFrame) -> tuple[dict[str, dict[str, DataFrame]], dict[str, DataFrame]]:
+        if pooling_map := self.pooling_config.get(c.CATEGORY_2, None):
+            input_df[c.CATEGORY_2] = input_df[c.CATEGORY_2].replace(pooling_map)
+
         # Product to Category_2 Mapping has to be executed before filtering for CATEGORY_1
         # so to create mapping for all CATEGORY_2 values
         # therefore indices of categories are consistent between ASSORTMENT and IN_OUT
@@ -142,7 +148,14 @@ class PromoModel:
         return df
 
     def create_defined_mappings(self, df: DataFrame, columns: list[str], index_base: int = 0) -> dict[str, DataFrame]:
-        return {column: create_mapping(column, df_to_encode=df, index_base=index_base) for column in columns}
+        return {
+            column: create_mapping(
+                column=column,
+                df_to_encode=df,
+                index_base=index_base,
+            )
+            for column in columns
+        }
 
     def create_all_mappings(self, df: DataFrame, index_base: int = 0) -> dict[str, DataFrame]:
         """Creates all the mapping tables
@@ -154,7 +167,11 @@ class PromoModel:
         """
 
         mapping_tables = {
-            column: create_mapping(column, df, index_base=index_base)
+            column: create_mapping(
+                column=column,
+                df_to_encode=df,
+                index_base=index_base,
+            )
             for column in [c.DATE, c.SRC_ORIG_ITEM_NR, c.OBSERVATION, c.CATEGORY_2]
         }
 
@@ -264,6 +281,7 @@ class PromoModel:
         predict_quantiles: bool = False,
         lower_interval: float = 0.1,
         upper_interval: float = 0.9,
+        censor_uplift_threshold: float | None = None,
     ) -> DataFrame:
         """As of version 5.0.0 LIDL plus promotions are part of the model.
         Therefore the column c.CAMPAIGN_TYPE is required to be specicied in the input df.
@@ -289,4 +307,6 @@ class PromoModel:
             non_promo_price_in_out=self.non_promo_price_in_out,
             non_linearity=self.non_linearity,
             promo_potential_purchases_curve_by_category_days=self.promo_potential_purchases_curve_by_category_days,
+            pooling_config=self.pooling_config,
+            censor_uplift_threshold=censor_uplift_threshold,
         )

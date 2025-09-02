@@ -75,8 +75,8 @@ required_kollis_in_ad:
   BEMERKUNG_WG_1: 67
   BEMERKUNG_WG_2: 71
   BEMERKUNG_WG_3: 67
-category_to_pool_with_other_category:
-  {}
-  # Only change this if there are unique product categories to inout data (you will get critical warning and error in
-  # the promo pipeline. Example for mapping:
-  # Frischfisch: Geflügel/Fleisch
+pooling_config: {}
+# Pooling can be benefitial for homogeneous categories, where one category lacks observations
+# example:
+# CATEGORY_2
+#   Frischfisch: Geflügel/Fleisch
