@@ -57,6 +57,16 @@ sizes as(
     where DAT_REC_END = '9999-12-31' -- this means only taking the ones in effect
         and client_id = {{client_id}}
     group by MAX_TABLE_HIERARCHY.SRC_ORIG_ITEM_NR
+),
+
+shelflife as (
+    select case(max(DUR_SHELFLIFE_DAY_STORE) as float) as STORE_SHELFLIFE,
+        SRC_ORIG_ITEM_NR
+    from UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_SHELFLIFE data
+        inner join MAX_TABLE_HIERARCHY using(ITEM_SID)
+    where DUR_SHELFLIFE_DAY_STORE is not null
+      and client_id = {{client_id}}
+    group by all
 )
 
 /* Takes all info we need from P_LEW_BIL_V_ITEM_HIERARCHY
@@ -134,11 +144,16 @@ select distinct trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR,
         PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
         ORDER BY hierarchy.ITEM_SID
     ) as PACKAGE,
+    FIRST_VALUE(shelflife.STORE_SHELFLIFE) OVER (
+        PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+        ORDER BY hierarchy.ITEM_SID
+    ) as STORE_SHELFLIFE,
 FROM hierarchy
 INNER JOIN MAX_TABLE_HIERARCHY ON MAX_TABLE_HIERARCHY.item_sid = hierarchy.item_sid
 LEFT JOIN vat ON MAX_TABLE_HIERARCHY.item_sid = vat.item_sid
 LEFT JOIN wawi_cte ON MAX_TABLE_HIERARCHY.item_sid = wawi_cte.item_sid
 LEFT JOIN sizes ON TRIM(hierarchy.SRC_ORIG_ITEM_NR) = sizes.SRC_ORIG_ITEM_NR
+LEFT JOIN shelflife ON TRIM(hierarchy.SRC_ORIG_ITEM_NR) = shelflife.SRC_ORIG_ITEM_NR
 LEFT JOIN UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_BRAND brand ON wawi_cte.client_id = brand.client_id AND wawi_cte.BRAND_NAME = brand.BRAND_NAME
 LEFT JOIN uapc.data_shared_ldl.P_LEW_MART_LEAD_V_DIM_BRAND_TYPE brand_type_table ON wawi_cte.BRAND_TYPE_CD = brand_type_table.brand_type_cd
 WHERE hierarchy.client_id = {{client_id}}
