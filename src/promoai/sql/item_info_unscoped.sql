@@ -60,7 +60,7 @@ sizes as(
 ),
 
 shelflife as (
-    select case(max(DUR_SHELFLIFE_DAY_STORE) as float) as STORE_SHELFLIFE,
+    select cast(max(DUR_SHELFLIFE_DAY_STORE) as float) as STORE_SHELFLIFE,
         SRC_ORIG_ITEM_NR
     from UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_SHELFLIFE data
         inner join MAX_TABLE_HIERARCHY using(ITEM_SID)
