@@ -18,7 +18,7 @@ WITH
             itm.CLIENT_ID
             ,itm.ITEM_ID
             ,itm.ORIG_ITEM_NR
-            ,uwg.ITEMGROUP_INT_ID AS WGI_ID
+            ,uwg.ITEMGROUP_INT_ID -- WGI_ID
         FROM
             UAPC.DATA_SHARED_LDL.P_LEW_MART_MSI_V_ITM_ITEM itm
             LEFT JOIN UAPC.DATA_SHARED_LDL.P_LEW_MART_MSI_V_ITM_SUBITEMGROUP uwg ON uwg.SUBITEMGROUP_ID = itm.SUBITEMGROUP_ID
@@ -26,7 +26,7 @@ WITH
             1 = 1
             AND itm.CLIENT_ID = {{client_id}}
             -- remove non-food
-            AND itm.WGI_ID NOT IN (70, 7)
+            AND uwg.ITEMGROUP_INT_ID NOT IN (70, 7)
     )
 SELECT
     itm_st.client_id as CLIENT_ID
@@ -56,10 +56,12 @@ SELECT
     -- Start of Day stock is assumed to be the EOD stock of the previous day
     ,CAST(
         LAG(
-            CASE
-                WHEN itm_st.QTY_STC_REAL > 0 THEN itm_st.QTY_STC_REAL
-                ELSE 0
-            END,
+            SUM(
+                CASE
+                    WHEN itm_st.QTY_STC_REAL > 0 THEN itm_st.QTY_STC_REAL
+                    ELSE 0
+                END
+            ),
             1
         ) OVER (PARTITION BY itm_st.CLIENT_ID, fil_mov.ORIG_STORE_NR, CTE_ITEM.ORIG_ITEM_NR ORDER BY itm_st.DAT_FORMDATE)
         AS FLOAT
@@ -99,10 +101,4 @@ WHERE
     -- AND fil_mov.ORIG_STORE_NR = 274
     AND itm_st.DAT_FORMDATE >= '{{first_date_in_scope}}'
     AND itm_st.DAT_FORMDATE < '{{train_date|add_days(7)}}'
-GROUP BY
-    1,
-    2,
-    3,
-    4,
-    5,
-    6;
+GROUP BY ALL;
