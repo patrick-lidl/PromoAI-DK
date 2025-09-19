@@ -116,8 +116,6 @@ WHERE
     -- country filter
     AND itm_st.CLIENT_ID = {{client_id}}
     -- item / store / date filter
-    -- AND CTE_ITEM.ORIG_ITEM_NR = 12125
-    -- AND fil_mov.ORIG_STORE_NR = 274
     AND itm_st.DAT_FORMDATE >= '{{first_date_in_scope}}'
     AND itm_st.DAT_FORMDATE < '{{train_date|add_days(7)}}'
 GROUP BY ALL;
