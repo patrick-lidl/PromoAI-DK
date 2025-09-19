@@ -28,6 +28,7 @@ WITH
             -- remove non-food
             AND uwg.ITEMGROUP_INT_ID NOT IN (70, 7)
     )
+
 SELECT
     itm_st.client_id as CLIENT_ID
     ,fil_mov.ORIG_STORE_NR
@@ -66,14 +67,18 @@ SELECT
         ) OVER (PARTITION BY itm_st.CLIENT_ID, fil_mov.ORIG_STORE_NR, CTE_ITEM.ORIG_ITEM_NR ORDER BY itm_st.DAT_FORMDATE)
         AS FLOAT
     ) AS STOCK_SOD_PCS
+
 FROM
     UAPC.DATA_SHARED_LDL.P_LEW_MART_MSI_V_STC_STORE_ITEM AS itm_st
+    
     -- Artikelinformationen
     JOIN CTE_ITEM ON CTE_ITEM.CLIENT_ID = itm_st.CLIENT_ID
     AND CTE_ITEM.ITEM_ID = itm_st.ITEM_ID
+    
     -- Filialinformationen
     JOIN CTE_STORES AS stores ON stores.STORE_ID = itm_st.STORE_ID
     AND stores.CLIENT_ID = itm_st.CLIENT_ID
+    
     -- Nachfolgerfiliale
     JOIN (
         SELECT DISTINCT
@@ -84,6 +89,20 @@ FROM
         WHERE
             CTE_STORES.MOVE_TO_STORE_ID = CTE_STORES.STORE_ID
     ) AS fil_mov ON fil_mov.MOVE_TO_STORE_ID = stores.MOVE_TO_STORE_ID
+    
+    JOIN (
+        SELECT
+            SRC_ORIG_ITEM_NR
+            ,START_DAY
+            ,END_DAY
+        FROM
+            {{"APT_PROMO_EXTRACT"|expand_table_name}}
+            WHERE DATE < '{{train_date|add_days(7)}}'
+    ) apt ON itm_st.SRC_ORIG_ITEM_NR = apt.SRC_ORIG_ITEM_NR
+    -- day before start day of promotion is relevant for the start of day stock of the first promo day
+    -- which is the lag of the end of day stock of the day before
+    AND itm_st.DAT_FORMDATE BETWEEN DATEADD(DAY, -1, apt.START_DAY) AND apt.END_DAY
+
 WHERE
     1 = 1
     /*
@@ -96,7 +115,7 @@ WHERE
     AND itm_st.CURRENCY_ISO_CD = 'EUR'
     -- country filter
     AND itm_st.CLIENT_ID = {{client_id}}
-    --- item / store / date filter
+    -- item / store / date filter
     -- AND CTE_ITEM.ORIG_ITEM_NR = 12125
     -- AND fil_mov.ORIG_STORE_NR = 274
     AND itm_st.DAT_FORMDATE >= '{{first_date_in_scope}}'
