@@ -71,15 +71,15 @@ SELECT
 FROM
     UAPC.DATA_SHARED_LDL.P_LEW_MART_MSI_V_STC_STORE_ITEM AS itm_st
     
-    -- Artikelinformationen
+    -- Article Info
     JOIN CTE_ITEM ON CTE_ITEM.CLIENT_ID = itm_st.CLIENT_ID
     AND CTE_ITEM.ITEM_ID = itm_st.ITEM_ID
     
-    -- Filialinformationen
+    -- Store Info
     JOIN CTE_STORES AS stores ON stores.STORE_ID = itm_st.STORE_ID
     AND stores.CLIENT_ID = itm_st.CLIENT_ID
     
-    -- Nachfolgerfiliale
+    -- Successor Stores
     JOIN (
         SELECT DISTINCT
             CTE_STORES.MOVE_TO_STORE_ID,
