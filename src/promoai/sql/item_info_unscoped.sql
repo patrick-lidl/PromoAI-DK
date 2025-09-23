@@ -32,6 +32,7 @@ hierarchy AS (
           WHERE sub.client_id = {{client_id}}
             AND sub.src_orig_item_nr = UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_HIERARCHY.src_orig_item_nr
       )
+      and SUB_ITEM_GRP_NAME != 'Verkauf, Artikel nicht in WaWi angelegt' -- remove deleted items
 ),
 MAX_TABLE_HIERARCHY as (
     select distinct trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR,
