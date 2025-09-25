@@ -12,7 +12,7 @@ with MAX_TABLE_HIERARCHY as (
         and max_date.SRC_DAT_VALID_FROM = hierarchy.SRC_DAT_VALID_FROM
         where client_id = {{client_id}}
 )
-select sales.DATE, sum(sales.PURCHASES) as PURCHASES, sales.STORE_ID, item_info.SRC_ORIG_ITEM_NR
+select sales.DATE, CAST(SUM(sales.PURCHASES) AS DOUBLE) AS PURCHASES, sales.STORE_ID, item_info.SRC_ORIG_ITEM_NR
 from (
         select DAT_FORMDATE as DATE,
         DATE_TRUNC('WEEK', DAT_FORMDATE) AS WEEK,

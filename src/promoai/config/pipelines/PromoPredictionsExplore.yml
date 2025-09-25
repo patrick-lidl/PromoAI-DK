@@ -1,0 +1,14 @@
+weeks_increment:
+  - 8
+top_x:
+  - 3
+
+features:
+  BILLBOARD: 0
+  GABLE: 0
+  PAGE_ONE: 0
+  TV: False
+  PV_TOPP_3: 0
+  PV_TOPP_10: 0
+  PV_TOPP_30: 0
+  LIDL_PLUS_CATEGORY: None

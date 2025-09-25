@@ -31,6 +31,12 @@ Potential Purchases Heuristic:
 8. The aggregated df is merged back to the original df. The final potential purchases are set to the sales, if the censored value is false, else its calculated as potential purchases times the sales curve. This step is required to go back from week to day level. In this case, the previously calculated sales curve is used, to get the daily potential sales from the weekly potential sales.<br>
    E.g. weekly_potential_purchases \* 0.4
 
+<u>APT Data:</u><br>
+The aicorporate table "promotionitem" is used as source for APT data ([documentation](https://confluence.schwarz/display/AN/APT)).
+
+### Limitations:
+Regionalized promotions can not be evaluated correctly with the current version of promotionitem, as there are some relevant ADP elements that have not been added the table yet.
+
 ### Improvements
 
 Identification of OOS situations and calculation of potential purchases. It should be discussed, if we should only extend the actual purchases by purchases that were caused by ordering too few items. Some OOS situations might be caused by supply chain issues, incorrect stock allocation, etc.. Ordering more items, will not improve / or worst case amplify those issues. (--> [ticket](https://dev.azure.com/schwarzit-chicago/schwarzit.uapc-promoai/_boards/board/t/schwarzit.uapc-promoai%20Team/Stories?workitem=15607))
@@ -48,6 +54,20 @@ The focus of the model is on price elasticities, and then controlling for other 
 ### Improvements
 
 Currently we dont have more features available, but new features should always be considered and tested. One caveat that has to be kept in mind is, that for promotion, especially on item level, there is not much data available. Therefore adding a lot of features increases the risk of overfitting.
+
+## Model Granularity
+
+### Current Situation
+
+We train and predict on a weekly level.
+
+### Design Decision
+
+In the end, the business requires the predictions on a country-week level, so generally speaking, a prediction on daily level is not required. We also estimate a sales curve for all days of the week, which still makes it possible, to drill down on daily level, if required.
+
+Plainly speaking, since we are required to predict on a weekly level, we are most likely to get the best results using a weekly granularity.
+
+One reason for this is, that daily data comprises random variation between the days of the week, which is equalized when aggregating over the days of the week, and therefore will not bias our model.
 
 ## Model Training / Deployment / Registry
 
