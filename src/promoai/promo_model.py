@@ -61,7 +61,6 @@ class PromoModel:
 
         self.baseline_demand = baseline_demand
         df = preprocessed_data.copy()
-
         df = df[df[c.PURCHASES_PROMO] > 250]
 
         df = df.merge(baseline_demand, on=[c.SRC_ORIG_ITEM_NR, c.DATE], how="left", validate="1:1")
@@ -74,7 +73,7 @@ class PromoModel:
         df = self._add_psychological_thresholds(df)
         df[c.OBSERVATION] = df[c.SRC_ORIG_ITEM_NR] + "_" + df[c.DATE].astype(str)
 
-        df = self.calculate_days_since_last_campaign(df)
+        df = self._calculate_saturation_factor(df)
         return df
 
     def train_pymc(self, input_df: DataFrame) -> tuple[dict[str, dict[str, DataFrame]], dict[str, DataFrame]]:
@@ -210,6 +209,43 @@ class PromoModel:
     def _round_prices(self, series: pd.Series) -> pd.Series:
         return (series + self.value_to_round_to).round() - self.value_to_round_to
 
+    def _calculate_saturation_factor(self, df: DataFrame, historical_context: Optional[DataFrame] = None) -> DataFrame:
+        df_out = df.copy()
+
+        if historical_context is not None:
+            df_out[c.SRC_ORIG_ITEM_NR] = df_out[c.SRC_ORIG_ITEM_NR].astype(np.int64)
+            historical_context[c.SRC_ORIG_ITEM_NR] = historical_context[c.SRC_ORIG_ITEM_NR].astype(np.int64)
+
+            historical_context[c.DATE] = pd.to_datetime(historical_context[c.DATE])
+            last_promo_historical = (
+                historical_context[historical_context[c.IS_PROMO]]
+                .groupby(c.SRC_ORIG_ITEM_NR)[c.DATE]
+                .max()
+                .rename("last_promo_date")
+            )
+            df_out = df_out.merge(last_promo_historical, on=c.SRC_ORIG_ITEM_NR, how="left")
+        else:
+            df_out["last_promo_date"] = np.where(df_out[c.IS_PROMO], df_out[c.DATE], pd.NaT)
+
+        df_out = df_out.sort_values([c.SRC_ORIG_ITEM_NR, c.DATE])
+        df_out["last_promo_date"] = df_out.groupby(c.SRC_ORIG_ITEM_NR)["last_promo_date"].ffill()
+        df_out["last_promo_date"] = pd.to_datetime(df_out["last_promo_date"])
+        valid_dates_mask = df_out["last_promo_date"].notna()
+        df_out["DAYS_SINCE_LAST_CAMPAIGN"] = np.nan
+        df_out.loc[valid_dates_mask, "DAYS_SINCE_LAST_CAMPAIGN"] = (
+            df_out.loc[valid_dates_mask, c.DATE] - df_out.loc[valid_dates_mask, "last_promo_date"]
+        ).dt.days
+        df_out[c.SHELFLIFE_STORE] = df_out.groupby(c.CATEGORY_2)[c.SHELFLIFE_STORE].transform(
+            lambda x: x.fillna(x.median())
+        )
+        df_out["SATURATION_FACTOR"] = (
+            (1 - (df_out["DAYS_SINCE_LAST_CAMPAIGN"] / df_out[c.SHELFLIFE_STORE])).fillna(0).clip(0, 1)
+        )
+
+        df_out = df_out.drop(columns=["last_promo_date", "DAYS_SINCE_LAST_CAMPAIGN"])
+
+        return df_out
+
     def prepare_parameters_for_prediction(self, output_by_parameter_by_category) -> None:
         output_by_parameter = {
             parameter: (
@@ -257,8 +293,6 @@ class PromoModel:
         self.lp_generic_elasticity = output_by_parameter["lp_generic_elasticity"].copy()
         self.lp_generic_intercept = output_by_parameter["lp_generic_intercept"].copy()
 
-        self.saturation_effect = output_by_parameter["saturation_effect"].copy()
-
         # instead of saving whole dataframe we just save a value since it should be uncorrelated with each product
         self.non_linearity = pd.DataFrame([output_by_parameter["non_linearity"]["VALUE"].median()])
 
@@ -269,6 +303,8 @@ class PromoModel:
             np.where(uncertainty_by_item[c.VALUE] > 0.7, "Medium", "Low"),
         )
         self.uncertainty_by_item = uncertainty_by_item.set_index(c.SRC_ORIG_ITEM_NR)["UNCERTAINITY"].to_dict()
+
+        self.saturation_effect = output_by_parameter["saturation_effect"].copy()
 
         # Convert the ITEM NR to type INT to improve performance down the road.
         # e.g. Filtering on int is much faster than on str
@@ -284,19 +320,6 @@ class PromoModel:
             [c.SRC_ORIG_ITEM_NR],
         )
 
-    def calculate_days_since_last_campaign(self, df: DataFrame) -> DataFrame:
-        """Calculates days since last campaign and saturation factor with category-level shelf life imputation."""
-
-        df = df.sort_values([c.SRC_ORIG_ITEM_NR, c.DATE])
-        df["DAYS_SINCE_LAST_CAMPAIGN"] = (df[c.DATE] - df.groupby(c.SRC_ORIG_ITEM_NR)[c.DATE].shift()).dt.days
-
-        df[c.SHELFLIFE_STORE] = df.groupby(c.CATEGORY_2)[c.SHELFLIFE_STORE].transform(lambda x: x.fillna(x.median()))
-
-        df["SATURATION_FACTOR"] = (1 - df["DAYS_SINCE_LAST_CAMPAIGN"] / df[c.SHELFLIFE_STORE]).clip(0, 1)
-        df["SATURATION_FACTOR"] = df["SATURATION_FACTOR"].fillna(0)
-
-        return df
-
     def predict(
         self,
         df: DataFrame,
@@ -305,6 +328,7 @@ class PromoModel:
         lower_interval: float = 0.1,
         upper_interval: float = 0.9,
         censor_uplift_threshold: float | None = None,
+        historical_context: Optional[DataFrame] = None,
     ) -> DataFrame:
         """As of version 5.0.0 LIDL plus promotions are part of the model.
         Therefore the column c.CAMPAIGN_TYPE is required to be specicied in the input df.
@@ -325,6 +349,7 @@ class PromoModel:
             lp_generic_intercept=self.lp_generic_intercept,
             lp_generic_elasticity=self.lp_generic_elasticity,
             binary_feature_parameters=self.binary_feature_parameters,
+            saturation_effect=self.saturation_effect,
             thresholds_parameters=self.thresholds_parameters,
             baseline_demand=self.baseline_demand,
             non_promo_price_in_out=self.non_promo_price_in_out,
@@ -332,5 +357,5 @@ class PromoModel:
             promo_potential_purchases_curve_by_category_days=self.promo_potential_purchases_curve_by_category_days,
             pooling_config=self.pooling_config,
             censor_uplift_threshold=censor_uplift_threshold,
-            saturation_effect=self.saturation_effect,
+            historical_context=historical_context,
         )

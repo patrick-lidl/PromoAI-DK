@@ -25,7 +25,10 @@ class PromoPredictions(Pipeline):
         future_apt.rename(columns={"PRICE_x": c.PRICE}, inplace=True)
 
         future_apt_predictions = promo_model.predict(
-            future_apt, predict_quantiles=False, cap_by_apt_amount=self.config.get("cap_by_apt_amount", True)
+            future_apt,
+            predict_quantiles=False,
+            cap_by_apt_amount=self.config.get("cap_by_apt_amount", True),
+            historical_context=purchases_prices_promo,
         )
         future_apt_predictions = future_apt_predictions.dropna(subset=["PURCHASES_PROMO"])
 

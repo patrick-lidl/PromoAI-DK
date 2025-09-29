@@ -1,15 +1,23 @@
 # Release Notes
 
-## v6.3.0 (2025-06-13)
+## v7.2.1 (2025-09-25)
 
 ### Features
 
-- Added artifacts to mlflow logging to contiuously track model performance
-- Added evaluation for additional optional dependencies
+- Saturation Effects: Added saturation effects to account for the time since the last promotion
+- Feature Enablement: Added feature_enablement to config to dynamically toggle features
 
-### Documentation
+## v7.1.1 (2025-07-24)
 
-- Added release_notes.md
+### Fix
+
+- PromoPotential: Cast CURVE and POTENTIAL_PURCHASES from double to float and round to 4 decimals to reduce memory requirements
+
+## v7.1.0 (2025-07-23)
+
+### Features
+
+- Add separarate configuration for APT features during the preprocessing, to make this selection dynamic.
 
 ## v7.0.0 (2025-07-09)
 
@@ -21,14 +29,13 @@
 
 - Added support for duckdb and transitioned PromoPotential from pandas to duckdb due to very high memory requirements
 
-## v7.1.0 (2025-07-23)
+## v6.3.0 (2025-06-13)
 
 ### Features
 
-- Add separarate configuration for APT features during the preprocessing, to make this selection dynamic.
+- Added artifacts to mlflow logging to contiuously track model performance
+- Added evaluation for additional optional dependencies
 
-## v7.1.1 (2025-07-24)
+### Documentation
 
-### Fix
-
-- PromoPotential: Cast CURVE and POTENTIAL_PURCHASES from double to float and round to 4 decimals to reduce memory requirements
+- Added release_notes.md

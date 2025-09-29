@@ -1,6 +1,6 @@
 import io
 import logging
-from typing import Callable, Protocol
+from typing import Protocol
 
 import matplotlib.pyplot as plt
 import mlflow

@@ -48,8 +48,7 @@
 
 
 # Baseline Demand Requirements
-- Forecast horizon: 12 months (because of long-term planning), but first 5 months accuracy is most important 
+- Forecast horizon: 12 months (because of long-term planning), but first 5 months accuracy is most important
 - Aggregation by time: Week level
-- Aggregation by location: Country level 
+- Aggregation by location: Country level
 - Aggregation by subject: Item level
-

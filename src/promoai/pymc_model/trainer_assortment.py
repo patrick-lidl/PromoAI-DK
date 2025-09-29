@@ -56,7 +56,7 @@ class TrainerAssortment(TrainerBase):
             psychological_thresholds=self.df[self.psychological_thresholds],
             binary_feature_covariates=self.df[self.binary_features].fillna(0).astype(int),
             weight=self.exponential_decay ** ((self.df[c.DATE].max() - self.df[c.DATE]).dt.days / self.DAYS_IN_YEAR),
-            saturation_factor=self.df["SATURATION_FACTOR"],
+            saturation_factor=self.df[c.SATURATION_FACTOR],
         )
 
     @property
@@ -253,11 +253,12 @@ class TrainerAssortment(TrainerBase):
             saturation_factor_tensor = pm.MutableData("saturation_factor", self.df["SATURATION_FACTOR"].values)
 
             # get category level effect
-            if self.feature_enablement.get("saturation_effect"):
-                saturation_effect = pm.Normal(
+            if self.feature_enablement.get("saturation"):
+                saturation_effect = pm.TruncatedNormal(
                     "saturation_effect",
                     mu=self.priors.saturation_mean,
                     sigma=self.priors.saturation_sigma,
+                    upper=0,
                     dims=c.CATEGORY_2,
                 )
             else:

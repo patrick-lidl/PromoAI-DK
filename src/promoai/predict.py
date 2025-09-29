@@ -1,4 +1,5 @@
 from functools import reduce
+from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -71,6 +72,7 @@ def predict(
     upper_interval: float = 0.9,
     pooling_config: dict[str, dict[str, str]] | None = None,
     censor_uplift_threshold: float | None = None,  # set to 1 if you want at least positive uplift
+    historical_context: Optional[DataFrame] = None,
 ) -> DataFrame:
     thresholds_parameters.columns = [
         int(column) if isinstance(column, str) and column.isdigit() else column
@@ -190,21 +192,46 @@ def predict(
 
         return out[[c.SRC_ORIG_ITEM_NR, c.DATE, c.PROMO_PRICE, c.DRAWS, c.PSYCHOLOGICAL_THRESHOLD_VALUE]]
 
-    def create_saturation_term(df: DataFrame, saturation_effect: DataFrame) -> pd.DataFrame:
-        df = df.sort_values([c.SRC_ORIG_ITEM_NR, c.DATE])
+    def calculate_saturation_factor(df: DataFrame, historical_context: Optional[DataFrame] = None) -> DataFrame:
+        df_out = df.copy()
 
-        df["DAYS_SINCE_LAST_CAMPAIGN"] = (df[c.DATE] - df.groupby(c.SRC_ORIG_ITEM_NR)[c.DATE].shift()).dt.days
+        if historical_context is not None:
+            historical_context[c.DATE] = pd.to_datetime(historical_context[c.DATE])
+            last_promo_historical = (
+                historical_context[historical_context[c.IS_PROMO]]
+                .groupby(c.SRC_ORIG_ITEM_NR)[c.DATE]
+                .max()
+                .rename("last_promo_date")
+            )
+            df_out = df_out.merge(last_promo_historical, on=c.SRC_ORIG_ITEM_NR, how="left")
+        else:
+            df_out["last_promo_date"] = np.where(df_out[c.IS_PROMO], df_out[c.DATE], pd.NaT)
 
-        df[c.SHELFLIFE_STORE] = df.groupby(c.CATEGORY_2)[c.SHELFLIFE_STORE].transform(lambda x: x.fillna(x.median()))
+        df_out = df_out.sort_values([c.SRC_ORIG_ITEM_NR, c.DATE])
+        df_out["last_promo_date"] = df_out.groupby(c.SRC_ORIG_ITEM_NR)["last_promo_date"].ffill()
+        df_out["last_promo_date"] = pd.to_datetime(df_out["last_promo_date"])
+        valid_dates_mask = df_out["last_promo_date"].notna()
+        df_out["DAYS_SINCE_LAST_CAMPAIGN"] = np.nan
+        df_out.loc[valid_dates_mask, "DAYS_SINCE_LAST_CAMPAIGN"] = (
+            df_out.loc[valid_dates_mask, c.DATE] - df_out.loc[valid_dates_mask, "last_promo_date"]
+        ).dt.days
+        df_out[c.SHELFLIFE_STORE] = df_out.groupby(c.CATEGORY_2)[c.SHELFLIFE_STORE].transform(
+            lambda x: x.fillna(x.median())
+        )
+        df_out["SATURATION_FACTOR"] = (
+            (1 - (df_out["DAYS_SINCE_LAST_CAMPAIGN"] / df_out[c.SHELFLIFE_STORE])).fillna(0).clip(0, 1)
+        )
 
-        df["SATURATION_FACTOR"] = (1 - df["DAYS_SINCE_LAST_CAMPAIGN"] / df[c.SHELFLIFE_STORE]).clip(0, 1)
-        df["SATURATION_FACTOR"] = df["SATURATION_FACTOR"].fillna(0)
+        return df_out.drop(columns=["last_promo_date", "DAYS_SINCE_LAST_CAMPAIGN"])
 
-        df = df.merge(saturation_effect, on=c.CATEGORY_2, how="left")
+    def create_saturation_term(df: DataFrame) -> DataFrame:
+        """Calculates the saturation term using the category-level effect."""
 
-        df["SATURATION_TERM"] = df[c.SATURATION_FACTOR] * df[c.VALUE]
+        merged_df = df.merge(saturation_effect, on=c.CATEGORY_2, how="left")
 
-        return df[[c.DATE, c.SRC_ORIG_ITEM_NR, c.DRAWS, "SATURATION_TERM"]]
+        merged_df["SATURATION_TERM"] = merged_df["SATURATION_FACTOR"] * merged_df[c.VALUE]
+
+        return merged_df[[c.DATE, c.SRC_ORIG_ITEM_NR, c.DRAWS, "SATURATION_TERM"]]
 
     out = df.merge(baseline_demand, on=[c.SRC_ORIG_ITEM_NR, c.DATE], how="inner", validate="m:1")
 
@@ -220,11 +247,13 @@ def predict(
     out[c.PRICE] = out["THEORETICAL_BASE_PRICE"].fillna(out[c.PRICE])
     out = out.drop(columns="THEORETICAL_BASE_PRICE")
 
+    out = category_2_pooling(df=out, pooling_config=pooling_config)
+
+    df = calculate_saturation_factor(df, historical_context)
+
     tables = [
-        create_thresholds(df),
-        create_binary_features(df),
-        create_elasticity_intercept(df),
-        create_saturation_term(df, saturation_effect),
+        func(df)
+        for func in (create_thresholds, create_binary_features, create_elasticity_intercept, create_saturation_term)
     ]
 
     for table in tables:
@@ -235,7 +264,6 @@ def predict(
         )
 
     is_lp_promo = (~out[c.LIDL_PLUS_CATEGORY].isna()).astype(int)
-
     out[c.UPLIFT] = np.exp(
         out[c.PSYCHOLOGICAL_THRESHOLD_VALUE]
         + out[c.BINARY_FEATURES]
