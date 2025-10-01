@@ -30,7 +30,7 @@ variables:
 resources:
   containers:
     - container: uapc-base
-      image: schwarzit-xx-sit-uapc-plf-public-docker-local.jfrog.io/uapc-project:v0.5.0
+      image: schwarzit-xx-sit-uapc-plf-public-docker-local.jfrog.io/uapc-project:v1.0.0
       endpoint: uapc-platform-docker-shared
 
 stages:
