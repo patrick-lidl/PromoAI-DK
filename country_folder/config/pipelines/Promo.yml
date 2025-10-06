@@ -57,9 +57,9 @@ stan_settings:
     max_treedepth: 12
     refresh: 1
 constants:
-  number_of_stores: 206
+  number_of_stores: 328
   buffer_warehouse: 0.2
-  number_of_warehouses: 3
+  number_of_warehouses: 5
 timesteps_to_predict: 52
 desired_sales_quota:
   Food TS: 0.75 # dry

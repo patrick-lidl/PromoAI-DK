@@ -3,7 +3,7 @@
 rtf_username = dbutils.secrets.get(scope="uapc-prj-kv-secret-scope", key="ArtifactoryTechUserName")
 rtf_password = dbutils.secrets.get(scope="uapc-prj-kv-secret-scope", key="ArtifactoryTechUserApiKey")
 
-%pip install plotly --index-url https://$rtf_username:$rtf_password@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
+%pip install plotly promoai infrastructure_api --index-url https://$rtf_username:$rtf_password@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple --extra-index-url https://$rtf_username:$rtf_password@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple
 
 dbutils.library.restartPython()
 

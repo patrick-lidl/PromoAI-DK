@@ -8,14 +8,14 @@ spark_env_vars:
   PYSPARK_PYTHON: "/databricks/python3/bin/python3"
   STORAGE_CONTAINER_NAME: promoai
   MOUNT_POINT: "/dbfs/mnt/${STORAGE_CONTAINER_NAME}"
-  BASE_PATH: "/Workspace/Users/eric_henri.fischer@lidl.com/BG.country_folder.promoAI" # NEW COUNTRY: UPDATE
-  SQL_PATH: "/Workspace/Users/eric_henri.fischer@lidl.com/BG.country_folder.promoAI/sql" # NEW COUNTRY: UPDATE
+  BASE_PATH: "/Workspace/Users/ivan.klimcak@lidl.cz/lia_assets.promoai/src/promoai" # NEW COUNTRY: UPDATE
+  SQL_PATH: "/Workspace/Users/ivan.klimcak@lidl.cz/lia_assets.promoai/src/promoai/sql" # NEW COUNTRY: UPDATE
   CACHE_PATH: /dbfs/FileStore/cache
   DATA_PATH: /dbfs/mnt/promoai/data
   FLATFILE_PATH: /dbfs/mnt/promoai/input
   PYARROW_IGNORE_TIMEZONE: "1"
   MODULES_TO_LOAD_CONFIG_FROM: promoai
-  country_code_iso: BG
+  country_code_iso: CZ
 num_workers: 0
 spark_version: 14.3.x-scala2.12
 spark_conf:
@@ -28,5 +28,5 @@ azure_attributes:
   spot_bid_max_price: -1
 runtime_engine: STANDARD
 docker_image:
-  url: schwarzit-xx-sit-uapc-cdspbg-docker-local.jfrog.io/uapc-cdspbg-dbr_with_stan:0.1.6 # NEW COUNTRY: UPDATE
+  url: schwarzit-xx-sit-uapc-cdspcz-docker-local.jfrog.io/uapc-cdspcz-dbr_with_stan:0.1.6 # NEW COUNTRY: UPDATE
   # and tag when you create docker
