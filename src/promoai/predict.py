@@ -70,7 +70,12 @@ def predict(
     upper_interval: float = 0.9,
     pooling_config: dict[str, dict[str, str]] | None = None,
     censor_uplift_threshold: float | None = None,  # set to 1 if you want at least positive uplift
+    predict_whole_week: bool = True,
 ) -> DataFrame:
+    """
+    By default we predict for the whole week, including non campaign days.
+    If you want to predict only for campaign days, set predict_whole_week to False.
+    """
     thresholds_parameters.columns = [
         int(column) if isinstance(column, str) and column.isdigit() else column
         for column in thresholds_parameters.columns  # type: ignore
@@ -233,12 +238,15 @@ def predict(
         how="left",
         validate="m:1",
     )
-    out[c.UPLIFT] = 1 + (out[c.UPLIFT] - 1) * out[c.CURVE].abs()
 
     if censor_uplift_threshold is not None:
         out[c.UPLIFT] = out[c.UPLIFT].clip(lower=censor_uplift_threshold)
 
-    out[c.PURCHASES_PROMO] = out[c.BASELINE] * out[c.UPLIFT]
+    if predict_whole_week:
+        out[c.UPLIFT] = 1 + (out[c.UPLIFT] - 1) * out[c.CURVE].abs()
+        out[c.PURCHASES_PROMO] = out[c.BASELINE] * out[c.UPLIFT]
+    else:
+        out[c.PURCHASES_PROMO] = out[c.BASELINE] * out[c.CURVE] * out[c.UPLIFT]
 
     if cap_by_apt_amount:
         out = cap_prediction_by_campaign_amount(out)
