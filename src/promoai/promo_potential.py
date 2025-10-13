@@ -46,7 +46,7 @@ class PromoPotential(Pipeline):
             active_item_info.select([c.SRC_ORIG_ITEM_NR, c.CATEGORY_1, c.CATEGORY_2, "SUB_ITEM_GRP_NAME"])
             .alias("active_item_info")
             .join(
-                other=shelflife.select([c.SRC_ORIG_ITEM_NR, "STORE_SHELFLIFE"]).alias("shelflife"),
+                other=shelflife.select([c.SRC_ORIG_ITEM_NR, "SHELFLIFE_STORE"]).alias("shelflife"),
                 on=[c.SRC_ORIG_ITEM_NR],
                 how="left",
             )

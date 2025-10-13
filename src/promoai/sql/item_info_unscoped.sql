@@ -146,10 +146,10 @@ select distinct trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR,
         PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
         ORDER BY hierarchy.ITEM_SID
     ) as PACKAGE,
-    FIRST_VALUE(shelflife.STORE_SHELFLIFE) OVER (
+    FIRST_VALUE(shelflife.SHELFLIFE_STORE) OVER (
         PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
         ORDER BY hierarchy.ITEM_SID
-    ) as STORE_SHELFLIFE,
+    ) as SHELFLIFE_STORE,
 FROM hierarchy
 INNER JOIN MAX_TABLE_HIERARCHY ON MAX_TABLE_HIERARCHY.item_sid = hierarchy.item_sid
 LEFT JOIN vat ON MAX_TABLE_HIERARCHY.item_sid = vat.item_sid

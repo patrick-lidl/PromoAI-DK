@@ -12,7 +12,7 @@ with MAX_TABLE_HIERARCHY as (
         and max_date.SRC_DAT_VALID_FROM = hierarchy.SRC_DAT_VALID_FROM
         where client_id = {{client_id}}
 )
-select max(DUR_SHELFLIFE_DAY_STORE) as STORE_SHELFLIFE,
+select max(DUR_SHELFLIFE_DAY_STORE) as SHELFLIFE_STORE,
     SRC_ORIG_ITEM_NR
 from UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_SHELFLIFE data
     inner join max_table_hierarchy using(ITEM_SID)
