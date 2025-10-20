@@ -150,6 +150,10 @@ select distinct trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR,
         PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
         ORDER BY hierarchy.ITEM_SID
     ) as SHELFLIFE_STORE,
+    FIRST_VALUE(shelflife.SHELFLIFE_CUSTOMER) OVER (
+        PARTITION BY trim(hierarchy.SRC_ORIG_ITEM_NR)
+        ORDER BY hierarchy.ITEM_SID
+    ) as SHELFLIFE_CUSTOMER
 FROM hierarchy
 INNER JOIN MAX_TABLE_HIERARCHY ON MAX_TABLE_HIERARCHY.item_sid = hierarchy.item_sid
 LEFT JOIN vat ON MAX_TABLE_HIERARCHY.item_sid = vat.item_sid
