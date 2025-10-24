@@ -77,4 +77,4 @@ from (
             and receipts.client_id = {{client_id}}
         group by all
     ) data
-    left join {{"HIERARCHY_UNIQUE"|expand_table_name}} as vat using(SRC_ORIG_ITEM_NR)
+    left join {{"item_info"|expand_table_name}} as vat using(SRC_ORIG_ITEM_NR)
