@@ -2,17 +2,35 @@ with MAX_TABLE_HIERARCHY as (
     select distinct trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR,
         hierarchy.ITEM_SID
     from UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_HIERARCHY as hierarchy
-    inner join (
-        select trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR, max(SRC_DAT_VALID_FROM) as SRC_DAT_VALID_FROM
-        from UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_HIERARCHY as hierarchy
-        where client_id = {{client_id}}
-        group by all
-    ) as max_date
-        on max_date.SRC_ORIG_ITEM_NR = trim(hierarchy.SRC_ORIG_ITEM_NR)
+        inner join (
+            select trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR,
+                max(SRC_DAT_VALID_FROM) as SRC_DAT_VALID_FROM
+            from UAPC.DATA_SHARED_LDL.P_LEW_BIL_V_ITEM_HIERARCHY as hierarchy
+            where client_id = {{client_id}}
+            group by all
+        ) as max_date on max_date.SRC_ORIG_ITEM_NR = trim(hierarchy.SRC_ORIG_ITEM_NR)
         and max_date.SRC_DAT_VALID_FROM = hierarchy.SRC_DAT_VALID_FROM
-        where client_id = {{client_id}}
-)
--- Lidl Plus info
+    where client_id = {{client_id}}
+),
+vat_by_item_sid as(
+    select ITEM_ID as ITEM_SID,
+        (PCT_VAT / 100) as PCT_VAT,
+        -- we divide by 100 since it is in percent
+        VAL_DEPOSIT
+    from UAPC.DATA_SHARED_LDL.P_LEW_MART_MSI_AC_V_ITM_ITEM vat_data
+        inner join UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_WAWI_REF_VAT reference on vat_data.vat_id = reference.VAT_ID
+    where vat_data.client_id = {{client_id}}
+        and reference.client_id = {{client_id}}
+),
+vat as(
+    select trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR,
+        avg(vat_by_item_sid.PCT_VAT) as PCT_VAT,
+        -- average VAT across all ITEM_SIDs for this SRC_ORIG_ITEM_NR
+        avg(vat_by_item_sid.VAL_DEPOSIT) as VAL_DEPOSIT
+    from MAX_TABLE_HIERARCHY hierarchy
+        left join vat_by_item_sid on hierarchy.ITEM_SID = vat_by_item_sid.ITEM_SID
+    group by trim(hierarchy.SRC_ORIG_ITEM_NR)
+) -- Lidl Plus info
 -- Automated Coupon	goes out to segment, e.g. customer journey, students
 -- Coupon Plus Prize Goal 1-3 you get when you have done some shopping and you get 1 article as gift
 -- Coupon Plus Prize Goal 4	you get 40 SEK
@@ -77,4 +95,4 @@ from (
             and receipts.client_id = {{client_id}}
         group by all
     ) data
-    left join {{"item_info"|expand_table_name}} as vat using(SRC_ORIG_ITEM_NR)
+    left join vat using(SRC_ORIG_ITEM_NR)
