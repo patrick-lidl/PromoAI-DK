@@ -24,7 +24,7 @@ vat_by_item_sid as(
 ),
 vat as(
     select trim(hierarchy.SRC_ORIG_ITEM_NR) as SRC_ORIG_ITEM_NR,
-        avg(vat_by_item_sid.PCT_VAT) as PCT_VAT,
+        avg(vat_by_item_sid.PCT_VAT) as VAT,
         -- average VAT across all ITEM_SIDs for this SRC_ORIG_ITEM_NR
         avg(vat_by_item_sid.VAL_DEPOSIT) as VAL_DEPOSIT
     from MAX_TABLE_HIERARCHY hierarchy
