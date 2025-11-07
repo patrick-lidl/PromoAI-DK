@@ -233,7 +233,7 @@ class PromoPotential(Pipeline):
             sdf = (
                 sdf.join(sdf_stock, on=[c.STORE_ID, c.SRC_ORIG_ITEM_NR, c.DATE], how="left")
                 .withColumn("OOS_FLAG", F.ifnull("OOS_FLAG", F.lit(False)))  # assume no OOS, if value is missing
-                .withColumn("CENSORED", F.col("HIGHEST_WEEKLY_VALUE") * 0.1 > F.col(c.PURCHASES) & F.col("OOS_FLAG"))
+                .withColumn("CENSORED", (F.col("HIGHEST_WEEKLY_VALUE") * 0.1 > F.col(c.PURCHASES)) & F.col("OOS_FLAG"))
             )
         else:
             sdf = sdf.withColumn("CENSORED", F.col("HIGHEST_WEEKLY_VALUE") * 0.1 > F.col(c.PURCHASES))
