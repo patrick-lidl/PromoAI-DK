@@ -4,7 +4,7 @@
 
 ### Feature
 
-- Stock data can be utilized, to improve the sales censoring heuristic. For implementation, see the data_manager.yml and PotentialPurchases.yml.
+- Stock data can be utilized, to improve the sales censoring heuristic. For implementation, see the data_manager.yml and PromoPotential.yml.
 
 ## v7.1.1 (2025-07-24)
 

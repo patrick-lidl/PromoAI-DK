@@ -134,9 +134,9 @@ class PromoPotential(Pipeline):
             .drop(_SUM_CURVE)
         )
 
-    def create_output_by_week(self, sdf: "DuckDataFrame") -> "DuckDataFrame":
+    def create_output_by_week(self, df: "DuckDataFrame") -> "DuckDataFrame":
         return (
-            sdf
+            df
             # change day to monday (first day of week)
             .withColumn(c.DATE, F.expr(f"strptime(strftime('%G%V1', {c.DATE}),  '%G%V%w')"))
             .groupBy([c.SRC_ORIG_ITEM_NR, c.DATE])
@@ -146,7 +146,7 @@ class PromoPotential(Pipeline):
             )
         )
 
-    def create_oss_flag(self, item_store_stock: "DuckDataFrame") -> "DuckDataFrame":
+    def create_out_of_stock_flag(self, item_store_stock: "DuckDataFrame") -> "DuckDataFrame":
         """
         Given the store-item-day stock data, create a oos flag, if the stock is assumed to be depleted.
 
@@ -204,12 +204,12 @@ class PromoPotential(Pipeline):
             .withColumn(c.DATE, F.col(c.DATE).cast("datetime"))
         )
 
-        sdf_shell_date_yw_item = daily_promo_sales.select([c.DATE, c.YEAR_WEEK, c.SRC_ORIG_ITEM_NR]).dropDuplicates()
-        sdf_shell_store = daily_promo_sales.select([c.STORE_ID]).dropDuplicates()
-        sdf_shell = sdf_shell_date_yw_item.crossJoin(sdf_shell_store)
+        shell_date_yw_item = daily_promo_sales.select([c.DATE, c.YEAR_WEEK, c.SRC_ORIG_ITEM_NR]).dropDuplicates()
+        shell_store = daily_promo_sales.select([c.STORE_ID]).dropDuplicates()
+        shell = shell_date_yw_item.crossJoin(shell_store)
 
-        sdf = (
-            sdf_shell.alias("shell")
+        df = (
+            shell.alias("shell")
             .join(
                 daily_promo_sales.alias("data"),
                 on=[c.DATE, c.YEAR_WEEK, c.SRC_ORIG_ITEM_NR, c.STORE_ID],
@@ -228,22 +228,22 @@ class PromoPotential(Pipeline):
         # If the stock data should be included in the CENSORING heuristic, first merge stock data,
         # and then consider OOS flag for identification of CENSORING
         if self.config.get("include_stock_data", False):
-            sdf_stock = self.create_oss_flag(item_store_stock)
+            stock = self.create_out_of_stock_flag(item_store_stock)
 
-            sdf = (
-                sdf.join(sdf_stock, on=[c.STORE_ID, c.SRC_ORIG_ITEM_NR, c.DATE], how="left")
+            df = (
+                df.join(stock, on=[c.STORE_ID, c.SRC_ORIG_ITEM_NR, c.DATE], how="left")
                 .withColumn("OOS_FLAG", F.ifnull("OOS_FLAG", F.lit(False)))  # assume no OOS, if value is missing
                 .withColumn("CENSORED", (F.col("HIGHEST_WEEKLY_VALUE") * 0.1 > F.col(c.PURCHASES)) & F.col("OOS_FLAG"))
             )
         else:
-            sdf = sdf.withColumn("CENSORED", F.col("HIGHEST_WEEKLY_VALUE") * 0.1 > F.col(c.PURCHASES))
+            df = df.withColumn("CENSORED", F.col("HIGHEST_WEEKLY_VALUE") * 0.1 > F.col(c.PURCHASES))
 
         store_promo_weeks_never_censored = (
-            sdf.withColumn(
+            df.withColumn(
                 "WEEK_IS_CENSORED",
                 F.expr(f"MAX(CENSORED) OVER (PARTITION BY {c.STORE_ID}, {c.SRC_ORIG_ITEM_NR}, {c.YEAR_WEEK})") == 1,
             )
-            .filter(~sdf["WEEK_IS_CENSORED"])
+            .filter(~df["WEEK_IS_CENSORED"])
             .drop("WEEK_IS_CENSORED")
         )
 
@@ -258,10 +258,10 @@ class PromoPotential(Pipeline):
             .drop("CURVE_SUM")
         )
 
-        sdf = sdf.join(curve.alias("curve"), on=[c.SRC_ORIG_ITEM_NR, c.YEAR_WEEK, c.DATE])
+        df = df.join(curve.alias("curve"), on=[c.SRC_ORIG_ITEM_NR, c.YEAR_WEEK, c.DATE])
 
         aggregated = (
-            sdf.filter(~F.col("CENSORED"))
+            df.filter(~F.col("CENSORED"))
             .groupBy([c.STORE_ID, c.SRC_ORIG_ITEM_NR, c.YEAR_WEEK])
             .agg(
                 F.sum(c.CURVE).alias(c.CURVE),
@@ -271,8 +271,8 @@ class PromoPotential(Pipeline):
             .drop(c.CURVE, c.PURCHASES)
         )
 
-        sdf = (
-            sdf.join(aggregated.alias("aggregated"), on=[c.STORE_ID, c.SRC_ORIG_ITEM_NR, c.YEAR_WEEK])
+        df = (
+            df.join(aggregated.alias("aggregated"), on=[c.STORE_ID, c.SRC_ORIG_ITEM_NR, c.YEAR_WEEK])
             .withColumn(
                 c.POTENTIAL_PURCHASES,
                 (
@@ -284,4 +284,4 @@ class PromoPotential(Pipeline):
             .withColumn(c.POTENTIAL_PURCHASES, F.expr(f"CAST(ROUND({c.POTENTIAL_PURCHASES}, 4) as FLOAT)"))
         )  # drop unnecessary decimals and cast to save memory
 
-        return sdf, curve
+        return df, curve
