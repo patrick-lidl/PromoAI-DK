@@ -976,7 +976,7 @@ wheels = [
 
 [[package]]
 name = "infrastructure-api"
-version = "8.13.2"
+version = "9.2.0"
 source = { registry = "https://schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple" }
 dependencies = [
     { name = "azure-identity" },
@@ -996,9 +996,9 @@ dependencies = [
     { name = "snowflake-connector-python", extra = ["pandas"] },
     { name = "types-pyyaml" },
 ]
-sdist = { url = "https://schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/infrastructure-api/8.13.2/infrastructure_api-8.13.2.tar.gz", hash = "sha256:e5b91a349a83db216346438810fcc798d99d9cc66b5961d2e74b0d3e7de03a82" }
+sdist = { url = "https://schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/infrastructure-api/9.2.0/infrastructure_api-9.2.0.tar.gz", hash = "sha256:36b3c10bf8c682c1bd5c076944508e61cc8c2b59544325baa3695838fff475d8" }
 wheels = [
-    { url = "https://schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/infrastructure-api/8.13.2/infrastructure_api-8.13.2-py3-none-any.whl", hash = "sha256:ebcddef7f106047598e1c6f2c7696ed4d2b12acc9e6806c751d2d233ee207e60" },
+    { url = "https://schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/infrastructure-api/9.2.0/infrastructure_api-9.2.0-py3-none-any.whl", hash = "sha256:754c5edef4e8b869c75f81cca9be62a8dc07fff3a65bcad2b1a60de397e34048" },
 ]
 
 [[package]]
@@ -1953,7 +1953,7 @@ wheels = [
 
 [[package]]
 name = "promoai"
-version = "7.6.7"
+version = "7.9.0"
 source = { editable = "." }
 dependencies = [
     { name = "colorlog" },

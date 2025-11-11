@@ -6,3 +6,9 @@ days_of_week_stores_opened:
   - FRI
   - SAT
   - SUN
+# Whether to include stock data
+# IMPORTANT: Also set include_stock_data in data_manager.yml
+include_stock_data: True
+# Relative and absolute stock data thresholds for OOS identification
+stock_data_threshold_rel: 0.10
+stock_data_threshold_abs: 10

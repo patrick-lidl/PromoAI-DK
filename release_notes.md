@@ -1,15 +1,22 @@
 # Release Notes
 
-## v6.3.0 (2025-06-13)
+## v7.9.0 (2025-09-19)
+
+### Feature
+
+- Stock data can be utilized, to improve the sales censoring heuristic. For implementation, see the data_manager.yml and PromoPotential.yml.
+
+## v7.1.1 (2025-07-24)
+
+### Fix
+
+- PromoPotential: Cast CURVE and POTENTIAL_PURCHASES from double to float and round to 4 decimals to reduce memory requirements
+
+## v7.1.0 (2025-07-23)
 
 ### Features
 
-- Added artifacts to mlflow logging to contiuously track model performance
-- Added evaluation for additional optional dependencies
-
-### Documentation
-
-- Added release_notes.md
+- Add separarate configuration for APT features during the preprocessing, to make this selection dynamic.
 
 ## v7.0.0 (2025-07-09)
 
@@ -21,14 +28,13 @@
 
 - Added support for duckdb and transitioned PromoPotential from pandas to duckdb due to very high memory requirements
 
-## v7.1.0 (2025-07-23)
+## v6.3.0 (2025-06-13)
 
 ### Features
 
-- Add separarate configuration for APT features during the preprocessing, to make this selection dynamic.
+- Added artifacts to mlflow logging to contiuously track model performance
+- Added evaluation for additional optional dependencies
 
-## v7.1.1 (2025-07-24)
+### Documentation
 
-### Fix
-
-- PromoPotential: Cast CURVE and POTENTIAL_PURCHASES from double to float and round to 4 decimals to reduce memory requirements
+- Added release_notes.md

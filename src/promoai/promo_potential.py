@@ -12,6 +12,7 @@ class PromoPotential(Pipeline):
     def run_content(
         self,
         daily_promo_sales: DuckDataFrame,
+        item_store_stock: DuckDataFrame,
         active_item_info: DuckDataFrame,
         shelflife: DuckDataFrame,
         apt_promo_extract: DuckDataFrame,
@@ -21,6 +22,7 @@ class PromoPotential(Pipeline):
 
         Args:
             daily_promo_sales: Daily sales data of promo items
+            item_store_stock: Stock information on store-item-day level
             active_item_info: Item info data
             apt_promo_extract: Included in order to make sure this runs after ProcessApt since daily_promo_sales is
                 taking apt_promo_extract from Snowflake, which is not taken into account in pipeline ordering
@@ -38,7 +40,7 @@ class PromoPotential(Pipeline):
                 Potential purchases curve for item categories on specific start and end days of the week
         """
 
-        df, curve = self.create_promo_potential(daily_promo_sales)
+        df, curve = self.create_promo_potential(daily_promo_sales, item_store_stock)
 
         output_by_week = self.create_output_by_week(df)
 
@@ -132,9 +134,9 @@ class PromoPotential(Pipeline):
             .drop(_SUM_CURVE)
         )
 
-    def create_output_by_week(self, sdf: "DuckDataFrame") -> "DuckDataFrame":
+    def create_output_by_week(self, df: "DuckDataFrame") -> "DuckDataFrame":
         return (
-            sdf
+            df
             # change day to monday (first day of week)
             .withColumn(c.DATE, F.expr(f"strptime(strftime('%G%V1', {c.DATE}),  '%G%V%w')"))
             .groupBy([c.SRC_ORIG_ITEM_NR, c.DATE])
@@ -144,7 +146,57 @@ class PromoPotential(Pipeline):
             )
         )
 
-    def create_promo_potential(self, daily_promo_sales: "DuckDataFrame") -> tuple["DuckDataFrame", "DuckDataFrame"]:
+    def create_out_of_stock_flag(self, item_store_stock: "DuckDataFrame") -> "DuckDataFrame":
+        """
+        Given the store-item-day stock data, create a oos flag, if the stock is assumed to be depleted.
+
+        1. Calculate the maximum stock value in a given year-week on store-item level.
+        2. Given the maximum weekly stock, assume a OOS situation, if
+            a) The end-of-day stock drops below stock_data_threshold_rel % of the max weekly stock OR
+            b) The end-of-day stock drops below stock_data_threshold_abs
+        """
+        return (
+            item_store_stock.withColumn("STOCK_SOD_PCS", F.col("STOCK_SOD_PCS").cast("float"))
+            .withColumn("STOCK_EOD_PCS", F.col("STOCK_EOD_PCS").cast("float"))
+            .withColumnRenamed("DAT_FORMDATE", c.DATE)
+            .withColumn(c.DATE, F.col(c.DATE).cast("datetime"))
+            .withColumn(c.YEAR_WEEK, F.expr(f"strftime('%G-W%V', {c.DATE})"))
+            .withColumn(
+                "MAX_WEEKLY_STOCK_PCS",
+                F.expr(f"""
+                    MAX(
+                        CASE
+                            WHEN IFNULL(STOCK_SOD_PCS, 0) >= IFNULL(STOCK_EOD_PCS, 0) THEN IFNULL(STOCK_SOD_PCS, 0)
+                            ELSE IFNULL(STOCK_EOD_PCS, 0)
+                        END
+                    ) OVER (PARTITION BY {c.CLIENT_ID}, {c.STORE_ID}, {c.YEAR_WEEK}, {c.SRC_ORIG_ITEM_NR})
+            """),
+            )
+            .withColumn(
+                "OOS_FLAG",
+                F.expr(f"""
+                    CASE
+                        WHEN
+                            STOCK_EOD_PCS <= (MAX_WEEKLY_STOCK_PCS * {self.config.get("stock_data_threshold_rel", 0.1)})
+                            OR MAX_WEEKLY_STOCK_PCS <= {self.config.get("stock_data_threshold_abs", 5)}
+                            THEN TRUE
+                        ELSE FALSE
+                    END
+                """),
+            )
+            .select(
+                c.STORE_ID,
+                c.DATE,
+                c.SRC_ORIG_ITEM_NR,
+                "OOS_FLAG",
+            )
+        )
+
+    def create_promo_potential(
+        self,
+        daily_promo_sales: "DuckDataFrame",
+        item_store_stock: "DuckDataFrame",
+    ) -> tuple["DuckDataFrame", "DuckDataFrame"]:
         # Add the week of year column
         daily_promo_sales = (
             daily_promo_sales.withColumn(c.PURCHASES, F.col(c.PURCHASES).cast("float"))
@@ -152,12 +204,12 @@ class PromoPotential(Pipeline):
             .withColumn(c.DATE, F.col(c.DATE).cast("datetime"))
         )
 
-        sdf_shell_date_yw_item = daily_promo_sales.select([c.DATE, c.YEAR_WEEK, c.SRC_ORIG_ITEM_NR]).dropDuplicates()
-        sdf_shell_store = daily_promo_sales.select([c.STORE_ID]).dropDuplicates()
-        sdf_shell = sdf_shell_date_yw_item.crossJoin(sdf_shell_store)
+        shell_date_yw_item = daily_promo_sales.select([c.DATE, c.YEAR_WEEK, c.SRC_ORIG_ITEM_NR]).dropDuplicates()
+        shell_store = daily_promo_sales.select([c.STORE_ID]).dropDuplicates()
+        shell = shell_date_yw_item.crossJoin(shell_store)
 
-        sdf = (
-            sdf_shell.alias("shell")
+        df = (
+            shell.alias("shell")
             .join(
                 daily_promo_sales.alias("data"),
                 on=[c.DATE, c.YEAR_WEEK, c.SRC_ORIG_ITEM_NR, c.STORE_ID],
@@ -171,15 +223,27 @@ class PromoPotential(Pipeline):
                 F.expr(f"MAX({c.PURCHASES}) OVER (PARTITION BY {c.YEAR_WEEK}, {c.STORE_ID}, {c.SRC_ORIG_ITEM_NR})"),
             )
             .filter(F.col("HIGHEST_WEEKLY_VALUE") > 0)
-            .withColumn("CENSORED", F.col("HIGHEST_WEEKLY_VALUE") * 0.1 > F.col(c.PURCHASES))
         )
 
+        # If the stock data should be included in the CENSORING heuristic, first merge stock data,
+        # and then consider OOS flag for identification of CENSORING
+        if self.config.get("include_stock_data", False):
+            stock = self.create_out_of_stock_flag(item_store_stock)
+
+            df = (
+                df.join(stock, on=[c.STORE_ID, c.SRC_ORIG_ITEM_NR, c.DATE], how="left")
+                .withColumn("OOS_FLAG", F.ifnull("OOS_FLAG", F.lit(False)))  # assume no OOS, if value is missing
+                .withColumn("CENSORED", (F.col("HIGHEST_WEEKLY_VALUE") * 0.1 > F.col(c.PURCHASES)) & F.col("OOS_FLAG"))
+            )
+        else:
+            df = df.withColumn("CENSORED", F.col("HIGHEST_WEEKLY_VALUE") * 0.1 > F.col(c.PURCHASES))
+
         store_promo_weeks_never_censored = (
-            sdf.withColumn(
+            df.withColumn(
                 "WEEK_IS_CENSORED",
                 F.expr(f"MAX(CENSORED) OVER (PARTITION BY {c.STORE_ID}, {c.SRC_ORIG_ITEM_NR}, {c.YEAR_WEEK})") == 1,
             )
-            .filter(~sdf["WEEK_IS_CENSORED"])
+            .filter(~df["WEEK_IS_CENSORED"])
             .drop("WEEK_IS_CENSORED")
         )
 
@@ -194,10 +258,10 @@ class PromoPotential(Pipeline):
             .drop("CURVE_SUM")
         )
 
-        sdf = sdf.join(curve.alias("curve"), on=[c.SRC_ORIG_ITEM_NR, c.YEAR_WEEK, c.DATE])
+        df = df.join(curve.alias("curve"), on=[c.SRC_ORIG_ITEM_NR, c.YEAR_WEEK, c.DATE])
 
         aggregated = (
-            sdf.filter(~F.col("CENSORED"))
+            df.filter(~F.col("CENSORED"))
             .groupBy([c.STORE_ID, c.SRC_ORIG_ITEM_NR, c.YEAR_WEEK])
             .agg(
                 F.sum(c.CURVE).alias(c.CURVE),
@@ -207,8 +271,8 @@ class PromoPotential(Pipeline):
             .drop(c.CURVE, c.PURCHASES)
         )
 
-        sdf = (
-            sdf.join(aggregated.alias("aggregated"), on=[c.STORE_ID, c.SRC_ORIG_ITEM_NR, c.YEAR_WEEK])
+        df = (
+            df.join(aggregated.alias("aggregated"), on=[c.STORE_ID, c.SRC_ORIG_ITEM_NR, c.YEAR_WEEK])
             .withColumn(
                 c.POTENTIAL_PURCHASES,
                 (
@@ -220,4 +284,4 @@ class PromoPotential(Pipeline):
             .withColumn(c.POTENTIAL_PURCHASES, F.expr(f"CAST(ROUND({c.POTENTIAL_PURCHASES}, 4) as FLOAT)"))
         )  # drop unnecessary decimals and cast to save memory
 
-        return sdf, curve
+        return df, curve
