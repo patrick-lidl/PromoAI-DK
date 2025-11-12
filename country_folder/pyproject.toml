@@ -1,16 +1,16 @@
 [project]
 name = "promoai_country"
-version = "0.1.0"
+version = "1.0.0"
 description = ""
 authors = [{ name = "dummy", email = "dummy@lidl.com" }]
 license = "Proprietary"
-requires-python = ">= 3.10, <3.12"
+requires-python = ">= 3.11, <3.12"
 dependencies = [
     "openpyxl",
     "pandas[excel]>=2",
     "pyarrow",
     "xlsxwriter>3.0.8",
-    "promoai>=5.1.1",
+    "promoai>=7.8.0",
     "regex>=2024.11.6",
     "numpy",
     "types-PyYAML",

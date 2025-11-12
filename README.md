@@ -45,7 +45,7 @@ After this setup, you can run the promoai jobs either manually or schedule it to
       - Action = Proxy SOCKS5 se1-mwg-p03.schwarz:1080
 - if you have problems setting up docker, please reach out to the cop ops platforms teams channel
 
-#### Experimental alternative
+#### Experimental alternative (currently not fully operational)
 As we have moved on from STAN, all dependencies are managable from python. As an experimental feature (no guarantees, no support) we added an init_script file to the country_folder.
 In order to set up a cluster, you will have to follow these instructions:
 - copy the init_script.sh to databricks
