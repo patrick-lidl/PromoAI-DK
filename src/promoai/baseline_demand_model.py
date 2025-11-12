@@ -29,7 +29,7 @@ class BaselineDemandModel(Pipeline):
         return {"baseline_demand": baseline_demand}
 
     def create_baseline_demand_assortment(self, preprocessed_data):
-        from neural_wrapper.neural_wrapper import run_neural_prophet_weekly
+        from promoai.neural_wrapper import run_neural_prophet_weekly
 
         data_in_scope = self.create_data_in_scope(preprocessed_data)
         df = self.add_missing_dates(data_in_scope)
@@ -186,7 +186,7 @@ class BaselineDemandModel(Pipeline):
         )
 
     def train_volume_index_model(self, volume_index_input: DataFrame) -> DataFrame:
-        from neural_wrapper.neural_wrapper import run_neural_prophet_weekly
+        from promoai.neural_wrapper import run_neural_prophet_weekly
 
         df = volume_index_input.assign(**{"DUMMY": 1}).rename(columns={c.PURCHASES: c.VOLUME_INDEX})
         out, _ = run_neural_prophet_weekly(
