@@ -119,7 +119,10 @@ class AptPreProcessorBase:
                 return "new_" + hashlib.sha256(str(name).encode()).hexdigest()[:8]
 
             pseudo_udf = udf(make_pseudo_item_number, StringType())
-            data = data.withColumn("item_number", F.coalesce(col("item_number"), pseudo_udf(col("ITEM_SHORT_DESC_1"))))
+            data = data.withColumn(
+                "item_number",
+                F.coalesce(col("item_number"), pseudo_udf(col("ITEM_SHORT_DESC_1"))),
+            )
             data = data.filter(F.col("item_number") != "")
 
         if self.filters_to_apply["remove_row_entries_where_column_is_non_nullable"]:
@@ -171,6 +174,8 @@ class AptPreProcessorBase:
         choicelist = [LP_OFFERS, STANDARD_COUPON]
 
         df[c.LIDL_PLUS_CATEGORY] = np.select(condlist, choicelist, default=np.nan)
+
+        df = df[~(_is_lp & df[c.LIDL_PLUS_CATEGORY].isna())]
 
         return df
 
@@ -240,7 +245,11 @@ class AptPreProcessorBase:
             df[self.columns_to_distribute] = df[self.columns_to_distribute].where(
                 df.groupby("index")["RANK"].transform("max") == 1,
                 df[self.columns_to_distribute].multiply(
-                    np.where(df["RANK"] == 1, self.distribute_first_week, 1 - self.distribute_first_week),
+                    np.where(
+                        df["RANK"] == 1,
+                        self.distribute_first_week,
+                        1 - self.distribute_first_week,
+                    ),
                     axis=0,
                 ),
             )
@@ -274,7 +283,7 @@ class AptPreProcessorBase:
             + df["storePlacement"].fillna("")
             + " "
             + df["KAMPAGNE"]
-        )
+        ).str.upper()
 
         df = self._add_binary_features(df)
 
@@ -306,10 +315,10 @@ class AptPreProcessorBase:
 
     def _get_latest_promotion_entries_with_deleted_promotions_excluded(self, data):
         # NOTE: promotion id is not unique in a few cases, so we need to add valid_from to the partitionBy clause
-        deleted_promotion_ids = data.filter(F.col('deleted_at').isNotNull())\
-                           .select('promotion_id', 'valid_from')\
-                           .distinct()
-        data = data.join(deleted_promotion_ids, on=['promotion_id', 'valid_from'], how='left_anti')
+        deleted_promotion_ids = (
+            data.filter(F.col("deleted_at").isNotNull()).select("promotion_id", "valid_from").distinct()
+        )
+        data = data.join(deleted_promotion_ids, on=["promotion_id", "valid_from"], how="left_anti")
 
         def _get_last_row(df):
             # NOTE: long running promotions make this logic more complicated
@@ -440,7 +449,8 @@ class AptPreProcessorBase:
 
         return data.withColumn(
             "valid_to",
-            F.when(has_valid_from_date & has_missing_valid_to_date, add_default_valid_to_date).otherwise(
-                F.col("valid_to")
-            ),
+            F.when(
+                has_valid_from_date & has_missing_valid_to_date,
+                add_default_valid_to_date,
+            ).otherwise(F.col("valid_to")),
         )
