@@ -91,9 +91,13 @@ class ModelEvaluation:
 
     @property
     def df_eval(self) -> DataFrame:
+        cutoff_query = f"WEEK_SINCE_TRAINING <= {self._training_cutoff}" if self._training_cutoff else "index == index"
+        prognosis_query = f"{c.APT_PROGNOSIS} > 0" # remove missing APT prognoses
+        category_query = f"{c.CATEGORY_2} != 'Verkauf, Artikel nicht in WaWi angelegt'"
+
         df = (
             self._df.query(
-                f"WEEK_SINCE_TRAINING <= {self._training_cutoff}" if self._training_cutoff else "index == index"
+                f"({cutoff_query}) and ({prognosis_query} and {category_query})"
             ).copy()  # avoid updates on slice of df
         )
 
