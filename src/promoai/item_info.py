@@ -28,7 +28,7 @@ class ItemInfo(Pipeline):
         self,
         item_info_unscoped: DataFrame,
         item_type: DataFrame,
-        sales_table: DataFrame,
+        item_prices: DataFrame,
     ) -> dict[str, DataFrame]:
         item_type = self.preprocess_item_type(item_type)
         df = self.merge_item_type(item_info_unscoped, item_type)
@@ -36,7 +36,7 @@ class ItemInfo(Pipeline):
 
         df = self.adjust_date_end_range(df)
 
-        active = self.create_active_item_info(sales_table, df)
+        active = self.create_active_item_info(item_prices, df)
         return {"item_info": df, "active_item_info": active}
 
     def merge_item_type(self, item_info_unscoped, item_type):
@@ -53,7 +53,7 @@ class ItemInfo(Pipeline):
         )
         return df
 
-    def create_active_item_info(self, sales_table, df):
+    def create_active_item_info(self, item_prices, df):
         df[c.ACTIVE_FLAG] = df[c.DAT_REC_END] == ADJUSTED_END_DATE_RANGE
 
         active = (
@@ -61,15 +61,19 @@ class ItemInfo(Pipeline):
             .groupby(c.SRC_ORIG_ITEM_NR, as_index=False)
             .tail(1)
             .merge(
-                self.create_latest_default_prices(sales_table),
+                item_prices[
+                    [
+                        c.SRC_ORIG_ITEM_NR,
+                        c.PRICE,
+                        c.BUYING_CURRENCY,
+                        c.PRICE_BUYING,
+                        c.PRICE_BUYING_ORIGINAL_CURRENCY,
+                        c.SUPPLIER,
+                        c.DAT_VALID_UNTIL,
+                    ]
+                ],
                 how="left",
                 on=c.SRC_ORIG_ITEM_NR,
-            )
-            .merge(
-                self.create_latest_buying_prices(sales_table),
-                how="left",
-                on=c.SRC_ORIG_ITEM_NR,
-                validate="1:1",
             )
         )
 
@@ -232,36 +236,3 @@ class ItemInfo(Pipeline):
         )
 
         return inconsistent_article
-
-    @staticmethod
-    def create_latest_default_prices(sales_table: DataFrame) -> DataFrame:
-        """Creates a small table that contains the latest price by product"""
-        return (
-            sales_table[[c.PRICE, c.SRC_ORIG_ITEM_NR, c.DATE]]
-            .dropna()
-            .sort_values(c.DATE)
-            .groupby([c.SRC_ORIG_ITEM_NR])
-            .tail(1)[[c.SRC_ORIG_ITEM_NR, c.PRICE]]
-        )
-
-    @staticmethod
-    def create_latest_buying_prices(sales_table: DataFrame) -> DataFrame:
-        """Creates a small table that contains the latest buying price (incl related variables) by product"""
-        return (
-            sales_table[
-                [
-                    c.SRC_ORIG_ITEM_NR,
-                    c.BUYING_CURRENCY,
-                    c.PRICE_BUYING,
-                    c.PRICE_BUYING_ORIGINAL_CURRENCY,
-                    c.SUPPLIER,
-                    c.DAT_VALID_UNTIL,
-                    c.DATE,
-                ]
-            ]
-            .dropna()
-            .sort_values(c.DATE)
-            .drop(columns=[c.DATE])
-            .groupby([c.SRC_ORIG_ITEM_NR])
-            .tail(1)
-        )
