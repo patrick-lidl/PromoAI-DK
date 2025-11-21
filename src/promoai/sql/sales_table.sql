@@ -72,10 +72,13 @@ BUYING_PRICES as(
     from UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_WAWI_ITM_SUP_WH_BUYING_PRICE as buying_table
         left join (
             select sup_sid,
-                MIN(supplier_search_name) AS supplier_search_name
+                FIRST_VALUE(supplier_search_name) OVER (
+                    PARTITION BY sup_sid
+                    ORDER BY DAT_REC_END DESC NULLS LAST
+                ) AS supplier_search_name
             from UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_WAWI_SUP_SUPPLIER
             where client_id = '{{client_id}}'
-            group by sup_sid
+            qualify ROW_NUMBER() OVER (PARTITION BY sup_sid ORDER BY DAT_REC_END DESC NULLS LAST) = 1
         ) as supplier on buying_table.sup_sid = supplier.sup_sid
         and buying_table.client_id = '{{client_id}}'
         left join currency_table on buying_table.currency_nr = currency_table.CURRENCY_NR
