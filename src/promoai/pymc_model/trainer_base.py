@@ -75,8 +75,8 @@ class TrainerBase(ABC):
     @property
     def sampler_configs(self) -> Any:
         return SamplerConfigsModel(
-            draws=self._model_settings["iter_warmup"],
-            tune=self._model_settings["iter_sampling"],
+            draws=self._model_settings["iter_sampling"],
+            tune=self._model_settings["iter_warmup"],
             target_accept=self._model_settings.get("target_accept", 0.80),
             progressbar="split+stats",
             return_inferencedata=True,
@@ -96,7 +96,6 @@ class TrainerBase(ABC):
             self.trace = pm.sample(**self.sampler_configs.__dict__)
 
             rhat_table = self._create_rhat_table(self.trace)
-
             output_by_parameter = self._create_output_data(self.trace)
 
         if log_error_metrics:

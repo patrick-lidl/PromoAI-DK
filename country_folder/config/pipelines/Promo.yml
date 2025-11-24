@@ -52,7 +52,7 @@ stan_settings:
   method: sample
   settings:
     iter_warmup: 1000
-    iter_sampling: 1000
+    iter_sampling: 250
     target_accept: 0.95
     max_treedepth: 12
     refresh: 1
