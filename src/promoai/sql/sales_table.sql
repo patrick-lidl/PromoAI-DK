@@ -11,6 +11,10 @@ WITH MAX_TABLE_HIERARCHY as(
         ) as max_date on max_date.SRC_ORIG_ITEM_NR = trim(hierarchy.SRC_ORIG_ITEM_NR)
         and max_date.SRC_DAT_VALID_FROM = hierarchy.SRC_DAT_VALID_FROM
     where client_id = '{{client_id}}'
+        and (
+            hierarchy.SRC_ITEMGRP_INT_CD != 0
+            or hierarchy.SRC_SUBITEMGRP_CD = 991
+        )
 ),
 currency_table as(
     select dat_valid_from,
@@ -77,8 +81,10 @@ BUYING_PRICES as(
                     ORDER BY DAT_REC_END DESC NULLS LAST
                 ) AS supplier_search_name
             from UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_WAWI_SUP_SUPPLIER
-            where client_id = '{{client_id}}'
-            qualify ROW_NUMBER() OVER (PARTITION BY sup_sid ORDER BY DAT_REC_END DESC NULLS LAST) = 1
+            where client_id = '{{client_id}}' qualify ROW_NUMBER() OVER (
+                    PARTITION BY sup_sid
+                    ORDER BY DAT_REC_END DESC NULLS LAST
+                ) = 1
         ) as supplier on buying_table.sup_sid = supplier.sup_sid
         and buying_table.client_id = '{{client_id}}'
         left join currency_table on buying_table.currency_nr = currency_table.CURRENCY_NR
