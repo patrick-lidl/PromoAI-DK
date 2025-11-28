@@ -91,9 +91,14 @@ class ModelEvaluation:
 
     @property
     def df_eval(self) -> DataFrame:
+
+        cutoff_query = f"WEEK_SINCE_TRAINING <= {self._training_cutoff}" if self._training_cutoff else "index == index"
+        prognosis_query = f"{c.APT_PROGNOSIS} > 0" # values of zero indicate a missing entry in APT
+        category_query = f"{c.CATEGORY_2} != 'Verkauf, Artikel nicht in WaWi angelegt'"
+
         df = (
             self._df.query(
-                f"WEEK_SINCE_TRAINING <= {self._training_cutoff}" if self._training_cutoff else "index == index"
+                f"({cutoff_query}) and ({prognosis_query}) and {category_query}"  
             ).copy()  # avoid updates on slice of df
         )
 
@@ -178,6 +183,7 @@ class ModelEvaluation:
             fn_plot=fn_plot,
             fn_axes=fn_axes,
             subplots_kws={"sharex": True},
+            show_x_labels=True,
         )
 
     def _ape_boxplot_by_prognosis_type(self) -> None:
@@ -227,6 +233,7 @@ class ModelEvaluation:
                 fn_plot=fn_plot,
                 fn_axes=fn_axes,
                 subplots_kws={"sharex": True},
+                show_x_labels=True,
             )
 
         @log_to_mlflow("ape_boxplot_by_prognosis_type_purchases")
@@ -238,6 +245,7 @@ class ModelEvaluation:
                 fn_plot=fn_plot,
                 fn_axes=fn_axes,
                 subplots_kws={"sharex": True},
+                show_x_labels=True,
             )
 
         potential_purchases()
@@ -269,6 +277,7 @@ class ModelEvaluation:
             dim2=c.CAMPAIGN_TYPE,
             fn_plot=fn_plot,
             fn_axes=fn_axes,
+            show_x_labels=True,
         )
 
     @log_to_mlflow("error_per_model")
@@ -352,7 +361,11 @@ class ModelEvaluation:
 
         def fn_axes(ax: Axes, title: str, is_last_row: bool, *args, **kwargs) -> None:
             ax.set_title(title)
-            ax.set_xlabel("Weeks since training") if is_last_row else ax.set_xlabel("")
+            if is_last_row:
+                ax.set_xlabel("Weeks since training")
+            else:
+                ax.set_xlabel("")
+                
             ax.set_ylabel("Median Absolute Percentage Error")
             ax.set_ylim(0, 2)  # keep error on same scale, PE above 200% have to be checked anyway
 
@@ -365,6 +378,7 @@ class ModelEvaluation:
             col_length=8,
             row_length=3,
             subplots_kws={"sharey": True},
+            show_x_labels=False,
         )
 
     @staticmethod
@@ -377,6 +391,7 @@ class ModelEvaluation:
         col_length: int = 8,
         row_length: int = 6,
         subplots_kws: dict | None = None,
+        show_x_labels: bool = False,
     ) -> Figure:
         """Creates a grid of plots.
 
@@ -407,7 +422,7 @@ class ModelEvaluation:
         unique_dim2 = (
             df[dim2].cat.categories.to_list()
             if is_categorical_dtype(df[dim2].dtype)
-            else df[dim1].sort_values().unique().tolist()
+            else df[dim2].sort_values().unique().tolist()
         )
         num_dim2 = len(unique_dim2)
 
@@ -437,6 +452,9 @@ class ModelEvaluation:
                     is_last_row=i == num_dim1 - 1,
                     is_last_col=j == num_dim2 - 1,
                 )
+                
+                if show_x_labels:
+                    ax.tick_params(labelbottom=True)
 
         fig.tight_layout()
 

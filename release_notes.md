@@ -1,4 +1,17 @@
 # Release Notes
+## v7.15.2 (2025-11-26)
+
+### Fix
+
+- ModelEvaluationLogging: Removed promotions where APT Prognosed are equal to zero (i.e. no entry in APT)
+
+
+## v7.15.0 (2025-11-24)
+
+### Fix
+
+- Pinned DuckDB version 1.3.1 due to out of memory errors
+
 
 ## v7.9.0 (2025-09-19)
 
