@@ -11,11 +11,18 @@ class PromoPredictions(Pipeline):
     def run_content(
         self, promo_model: PromoModel, purchases_prices_promo: DataFrame, apt_promo_extract: DataFrame
     ) -> dict[str, DataFrame]:
-        historical_promo_predictions = promo_model.predict(
-            purchases_prices_promo,
-            predict_quantiles=False,
-            cap_by_apt_amount=self.config.get("cap_by_apt_amount", True),
-        )
+        # Batch prediction to avoid memory issues with large dataframes
+        batch_size = self.config.get("batch_size") or 5000
+        historical_predictions_list = []
+        for i in range(0, len(purchases_prices_promo), batch_size):
+            batch = purchases_prices_promo.iloc[i : i + batch_size]
+            batch_predictions = promo_model.predict(
+                batch,
+                predict_quantiles=False,
+                cap_by_apt_amount=self.config.get("cap_by_apt_amount", True),
+            )
+            historical_predictions_list.append(batch_predictions)
+        historical_promo_predictions = pd.concat(historical_predictions_list, ignore_index=True)
         future_apt = apt_promo_extract[apt_promo_extract[c.DATE] > self.train_date]
         future_apt = future_apt[future_apt[c.SRC_ORIG_ITEM_NR].str.isnumeric()]
         future_apt = future_apt[future_apt[c.CAMPAIGN_TYPE].isin([NORMAL, LIDL_PLUS])]
