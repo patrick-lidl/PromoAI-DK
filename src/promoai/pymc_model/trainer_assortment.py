@@ -1,18 +1,16 @@
 from functools import cached_property
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, Self
 
 import numpy as np
-import pymc as pm
 
 import promoai.columns as c
 from promoai.constants import LIDL_PLUS
-from promoai.pymc_model.dataclasses import (
-    MappingTablesModelAssortment,
-    PriorsModelAssortment,
-    VariablesModelAssortment,
-)
+from promoai.pymc_model.dataclasses import MappingTablesModelAssortment, PriorsModelAssortment, VariablesModelAssortment
 from promoai.pymc_model.trainer_base import TrainerBase
 from promoai.utils import get_encoded
+
+if TYPE_CHECKING:
+    import pymc as pm
 
 
 class TrainerAssortment(TrainerBase):
@@ -77,7 +75,9 @@ class TrainerAssortment(TrainerBase):
         }
 
     @cached_property
-    def model(self: Self) -> pm.Model:
+    def model(self: Self) -> "pm.Model":
+        import pymc as pm
+
         with pm.Model(coords=self.model_coords) as model:
             ##########################
             # Promo Price Elasticity #

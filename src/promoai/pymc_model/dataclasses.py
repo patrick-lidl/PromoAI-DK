@@ -1,9 +1,11 @@
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import arviz as az
 import numpy as np
 import pandas as pd
+
+if TYPE_CHECKING:
+    import arviz as az
 
 
 @dataclass
@@ -92,6 +94,6 @@ class MappingTablesModelInout:
 
 @dataclass
 class TrainingResult:
-    trace: az.InferenceData
+    trace: "az.InferenceData"
     rhat_table: pd.DataFrame
     output_by_parameter: dict[str, pd.DataFrame]

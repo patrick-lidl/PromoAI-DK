@@ -1,18 +1,20 @@
 from abc import ABC, abstractmethod
 from functools import cached_property
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import arviz as az
 import numpy as np
 import pandas as pd
-import pymc as pm
-from mlflow.tracking.client import MlflowClient
 from pandas.core.api import DataFrame
-from xarray import DataArray
 
 import promoai.columns as c
 from promoai.pymc_model.dataclasses import SamplerConfigsModel, TrainingResult
 from promoai.utils import cast_to_efficient_dtypes
+
+if TYPE_CHECKING:
+    import arviz as az
+    import pymc as pm
+    from mlflow.tracking.client import MlflowClient
+    from xarray import DataArray
 
 
 class TrainerBase(ABC):
@@ -29,7 +31,7 @@ class TrainerBase(ABC):
         exponential_decay: float,
         psychological_thresholds: list[float],
         mapping_tables: dict[str, DataFrame],
-        mlflow_client: MlflowClient,
+        mlflow_client: "MlflowClient",
         mlflow_run_id: str,
     ):
         self.df = df
@@ -68,7 +70,7 @@ class TrainerBase(ABC):
 
     @cached_property
     @abstractmethod
-    def model(self) -> pm.Model:
+    def model(self) -> "pm.Model":
         pass
 
     # --- Shared Properties ---
@@ -84,7 +86,9 @@ class TrainerBase(ABC):
         )
 
     @cached_property
-    def posterior_predictive(self) -> DataArray:
+    def posterior_predictive(self) -> "DataArray":
+        import pymc as pm
+
         if self.trace is None:
             self.train()
         with self.model:
@@ -92,6 +96,8 @@ class TrainerBase(ABC):
 
     # --- Shared Methods ---
     def train(self, log_error_metrics: bool = True) -> TrainingResult:
+        import pymc as pm
+
         with self.model:
             self.trace = pm.sample(**self.sampler_configs.__dict__)
 
@@ -104,11 +110,13 @@ class TrainerBase(ABC):
 
         return TrainingResult(self.trace, rhat_table, output_by_parameter)
 
-    def _create_rhat_table(self, idata: az.InferenceData) -> pd.DataFrame:
+    def _create_rhat_table(self, idata: "az.InferenceData") -> pd.DataFrame:
+        import arviz as az
+
         summary = az.summary(idata, var_names=None, filter_vars=None, round_to=None)
         return summary.dropna().sort_values("r_hat", ascending=False)  # type: ignore
 
-    def _create_output_data(self, idata: az.InferenceData) -> dict[str, pd.DataFrame]:
+    def _create_output_data(self, idata: "az.InferenceData") -> dict[str, pd.DataFrame]:
         out = {}
         for parameter in idata.posterior.data_vars:  # type: ignore
             df_param = (

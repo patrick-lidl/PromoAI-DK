@@ -1,12 +1,11 @@
 import io
 import logging
-from typing import Callable, Protocol
+from typing import Protocol
 
 import matplotlib.pyplot as plt
 import mlflow
 import numpy as np
 import pandas as pd
-import seaborn as sns
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from pandas.api.types import is_categorical_dtype  # type: ignore
@@ -91,14 +90,13 @@ class ModelEvaluation:
 
     @property
     def df_eval(self) -> DataFrame:
-
         cutoff_query = f"WEEK_SINCE_TRAINING <= {self._training_cutoff}" if self._training_cutoff else "index == index"
-        prognosis_query = f"{c.APT_PROGNOSIS} > 0" # values of zero indicate a missing entry in APT
+        prognosis_query = f"{c.APT_PROGNOSIS} > 0"  # values of zero indicate a missing entry in APT
         category_query = f"{c.CATEGORY_2} != 'Verkauf, Artikel nicht in WaWi angelegt'"
 
         df = (
             self._df.query(
-                f"({cutoff_query}) and ({prognosis_query}) and {category_query}"  
+                f"({cutoff_query}) and ({prognosis_query}) and {category_query}"
             ).copy()  # avoid updates on slice of df
         )
 
@@ -157,6 +155,8 @@ class ModelEvaluation:
 
     @log_to_mlflow("ape_boxplot_by_category_1")
     def _ape_boxplot_by_category(self) -> Figure:
+        import seaborn as sns
+
         def fn_plot(df: DataFrame, ax: Axes, *args, **kwargs) -> Axes:
             return sns.boxplot(
                 ax=ax,
@@ -187,6 +187,8 @@ class ModelEvaluation:
         )
 
     def _ape_boxplot_by_prognosis_type(self) -> None:
+        import seaborn as sns
+
         _PROGNOSIS_TYPE = "PROGNOSIS_TYPE"
         _APE = "APE"
 
@@ -253,6 +255,8 @@ class ModelEvaluation:
 
     @log_to_mlflow("model_bias_per_category_1")
     def _model_bias_by_category(self) -> Figure:
+        import seaborn as sns
+
         def fn_plot(df: DataFrame, ax: Axes, *args, **kwargs) -> Axes:
             _BINS = np.linspace(-100, 500, 100)
 
@@ -341,13 +345,15 @@ class ModelEvaluation:
             )
             .query(
                 "N_OBS > 0" if filter_empty else "index == index"
-            )  # table will be expaneded for all combinations of categorical column combinations
+            )  # table will be expanded for all combinations of categorical column combinations
         )
 
     @staticmethod
     def _error_over_time_by_category_2(
         df: DataFrame, error_metric: str = "MDAPE", pallete: dict | list | None = None
     ) -> Figure:
+        import seaborn as sns
+
         def fn_plot(df: DataFrame, ax: Axes, *args, **kwargs) -> Axes:
             return sns.lineplot(
                 data=df,
@@ -365,7 +371,7 @@ class ModelEvaluation:
                 ax.set_xlabel("Weeks since training")
             else:
                 ax.set_xlabel("")
-                
+
             ax.set_ylabel("Median Absolute Percentage Error")
             ax.set_ylim(0, 2)  # keep error on same scale, PE above 200% have to be checked anyway
 
@@ -452,7 +458,7 @@ class ModelEvaluation:
                     is_last_row=i == num_dim1 - 1,
                     is_last_col=j == num_dim2 - 1,
                 )
-                
+
                 if show_x_labels:
                     ax.tick_params(labelbottom=True)
 
