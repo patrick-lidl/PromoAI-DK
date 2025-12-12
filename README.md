@@ -3,9 +3,9 @@
 This repository is the PromoAI Asset for predicting the demand of articles in promotions. This readme describes how to
 set up the project and addresses general questions.
 
-In addition to this readme you will find further content [here](https://schwarzit.sharepoint.com/:f:/t/LidlAnalytics/EtnxuX4_SzVHuvRxIUYxUDwBs16PJAUd7-B28Pdx0Wl19A?e=TEhpjH) (like video from the intro sesion).
+In addition to this readme you will find further content [here](https://drive.google.com/drive/folders/15wGMqR3GFUN6grPfsrurmEN32RqBGuPw) (like video from the intro sesion).
 
-**Please use the [Promotion Forecasting INT-NAT JF](https://teams.microsoft.com/l/meetup-join/19%3ameeting_ZjU2MWFmNWQtNGQ1NC00MmM4LWFiMDQtNDg4MWViY2U5MDcx%40thread.v2/0?context=%7b%22Tid%22%3a%22d04f4717-5a6e-4b98-b3f9-6918e0385f4c%22%2c%22Oid%22%3a%229b823e69-231d-400f-b356-9fdebb7b9265%22%7d) meeting or chat if you face propblem with the set-up.**
+**Please use the [Promotion Forecasting INT-NAT JF](https://chat.google.com/room/AAQAlZAXEMk?cls=7) meeting or chat if you face propblem with the set-up.**
 
 # What is the PromoAI Asset used for?
 You can use the asset to estimate the demand of promotions that are planned in the future. Also, the price demand elasticities are modeled which facilitates to find the "right" price for a promotion depending on what you want to optimize (e.g., margin or turnover).
