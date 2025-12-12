@@ -1,4 +1,11 @@
 # Release Notes
+## 8.0.0 (2025-12-12)
+
+### Refactor
+
+- Uplift is now defined as the increase in sales during the promotional period, this mainly affects promotions that are shorter than a full week.
+
+
 ## v7.15.2 (2025-11-26)
 
 ### Fix

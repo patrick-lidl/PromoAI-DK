@@ -29,7 +29,7 @@ class PromoPotential(Pipeline):
 
         Returns:
             promo_potential_purchases:
-                Potential purchases for promo items in a week
+                Potential purchases for promo items during promotional timeframe
             promo_potential_purchases_full:
                 Potential purchases and curve for promo items in specific stores in a day
             promo_potential_purchases_curve:
@@ -41,6 +41,8 @@ class PromoPotential(Pipeline):
         """
 
         df, curve = self.create_promo_potential(daily_promo_sales, item_store_stock)
+
+        df = self.filter_to_promo_days(df, apt_promo_extract)
 
         output_by_week = self.create_output_by_week(df)
 
@@ -190,6 +192,25 @@ class PromoPotential(Pipeline):
                 c.SRC_ORIG_ITEM_NR,
                 "OOS_FLAG",
             )
+        )
+
+    def filter_to_promo_days(self, df: DuckDataFrame, apt_promo_extract: DuckDataFrame) -> DuckDataFrame:
+        """
+        Filter the daily potential purchases to only include days where the promotion is active.
+        """
+        promo_schedule = (
+            apt_promo_extract.select([c.SRC_ORIG_ITEM_NR, c.DATE, c.FIRST_PROMO_DAY, c.LAST_PROMO_DAY])
+            .withColumn(c.YEAR_WEEK, F.expr(f"strftime('%G-W%V', {c.DATE})"))
+            .withColumn(c.FIRST_PROMO_DAY, F.col(c.FIRST_PROMO_DAY).cast("datetime"))
+            .withColumn(c.LAST_PROMO_DAY, F.col(c.LAST_PROMO_DAY).cast("datetime"))
+            .drop(c.DATE)
+        )
+
+        return (
+            df.join(promo_schedule, on=[c.SRC_ORIG_ITEM_NR, c.YEAR_WEEK], how="inner")
+            .filter(F.col(c.DATE) >= F.col(c.FIRST_PROMO_DAY))
+            .filter(F.col(c.DATE) <= F.col(c.LAST_PROMO_DAY))
+            .drop(c.FIRST_PROMO_DAY, c.LAST_PROMO_DAY)
         )
 
     def create_promo_potential(

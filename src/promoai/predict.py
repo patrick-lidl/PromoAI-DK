@@ -70,7 +70,7 @@ def predict(
     upper_interval: float = 0.9,
     pooling_config: dict[str, dict[str, str]] | None = None,
     censor_uplift_threshold: float | None = None,  # set to 1 if you want at least positive uplift
-    predict_whole_week: bool = True,
+    predict_whole_week: bool = False,
 ) -> DataFrame:
     """
     By default we predict for the whole week, including non campaign days.
