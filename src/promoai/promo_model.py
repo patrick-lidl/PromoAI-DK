@@ -13,7 +13,26 @@ from promoai.utils import convert_bulk_str_to_int, create_mapping, encode_data, 
 
 
 class PromoModel:
-    """Contains methods for training and predicting PromoAI"""
+    """Contains methods for training and predicting PromoAI
+
+
+    Use of CampaignAmount in model:
+    * During training CampaignAmount is not used directly but in the promo potential we indirectly take account
+    of potential stockouts due to too low campaign amounts
+    * During prediction CampaignAmount is used to cap the predicted sales uplift to not exceed the available stock
+    for the promotion period. The reason we do this is that the campaign amount can be seen as a known feature
+    at the time of planning the promotion and therefore should be used to not overestimate the sales uplift. This is
+    also important to get an fair comparison with the manual promo planners, since they know the campaign amount when
+    planning their prognosis.
+
+    Capping by campaign amount is a rough estimate, not the ideal solution. Reasons are:
+    * Campaign amount is over the whole country, so local stockouts are not considered - this means capping by
+    something like the 95% quantile of campaign amount would be better
+    * There may be amounts of stock left after earlier promotions, or earlier ordering, which are not considered
+    when capping, leading to underestimation of sales uplift potential
+    * The data quality of campaign amount is not perfect, leading to wrong capping in some cases
+    Nevertheless, capping by campaign amount is better than not considering it at all.
+    """
 
     DAYS_IN_YEAR = 365
 
