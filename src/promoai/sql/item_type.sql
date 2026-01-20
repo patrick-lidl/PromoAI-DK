@@ -27,7 +27,7 @@ select hierarchy.SRC_ORIG_ITEM_NR,
     ) as FOOD_THEMEN
 from UAPC.DATA_SHARED_LDL.P_LEW_CORE_AC_V_WAWI_ITM_ITEM wawi
     inner join MAX_TABLE_HIERARCHY hierarchy on wawi.item_sid = hierarchy.item_sid
-    inner join (
+    left join (
         select ITEM_SID,
             max(DAT_VALID_UNTIL) as LAST_BUYING_PRICE_DATE
         from UAPC.DATA_SHARED_LDL.P_LEW_CORE_T_WAWI_ITM_SUP_WH_BUYING_PRICE
