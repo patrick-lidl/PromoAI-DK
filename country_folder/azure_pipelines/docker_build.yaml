@@ -17,7 +17,7 @@ pool: UAPC-Container-ScaleSet-$(deploymentStage)
 resources:
   containers:
     - container: uapc-base
-      image: "schwarzit-xx-sit-uapc-plf-public-docker-local.jfrog.io/uapc-project:v1.0.0"
+      image: schwarzit-xx-sit-uapc-plf-public-docker-local.jfrog.io/uapc-project:v1.1.0
       endpoint: uapc-platform-docker-shared
 
 variables:
@@ -71,30 +71,11 @@ stages:
           - bash: |
               set -ex
               python -m pip install uv
-
-              # check if uv.lock exists
-              if [ -f "uv.lock" ]; then
-              # check if uv.lock is still valid (https://github.com/astral-sh/uv/issues/7639)
-                    if uv lock --locked --offline; then
-                      echo "uv.lock is compatible."
-                    else
-                      echo "uv.lock is not compatible or another error occurred. Recreating lock"
-                      uv lock --upgrade
-                    fi
-                  else
-                    echo "uv.lock not found, creating it"
-                    uv lock --upgrade
-                  fi
+              uv export --no-hashes --format requirements.txt --extra training --extra competitor --extra infrastructure  --no-emit-package torch --no-emit-project --no-annotate | grep -v 'nvidia' > requirements.txt
+              cat requirements.txt
             env:
               PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
-              UV_DEFAULT_INDEX: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
-              UV_INDEX: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple
-            displayName: "Installing uv and ensuring valid uv.lock"
-          - bash: |
-              set -ex
-              uv export --no-hashes --format requirements.txt --extra training --extra competitor --extra infrastructure  --no-emit-package torch --no-emit-project --no-annotate > requirements.txt
-              cat requirements.txt
-            displayName: "Exporting requirements.txt"
+            displayName: "Installing uv and exporting requirements.txt"
           - bash: |
               set -ex
               echo $(artifactoryApiKey) | docker login --username $(artifactoryUser) --password-stdin schwarzit-docker.jfrog.io
