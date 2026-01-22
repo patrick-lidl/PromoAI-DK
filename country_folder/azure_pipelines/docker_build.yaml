@@ -96,7 +96,7 @@ stages:
               echo $(artifactoryApiKey) | docker login --username $(artifactoryUser) --password-stdin schwarzit-docker.jfrog.io
 
               docker build \
-              -f Dockerfile \
+              -f dockerfile \
               --build-arg ARTIFACTORY_USER=$(artifactoryUser) --build-arg ARTIFACTORY_API_KEY=$(artifactoryApiKey) \
               --progress=plain \
               --tag uapc-$(projectId)-$(projectImage) .

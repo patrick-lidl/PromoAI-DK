@@ -11,7 +11,7 @@ RUN /databricks/python3/bin/python -m pip install --upgrade pip \
     --default-timeout=100000 -r requirements.txt --no-deps \
     && rm -rf databricks/python3/lib/python3.11/site-packages/nvidia \
     && /databricks/python3/bin/python -m pip uninstall -y torch \
-    && /databricks/python3/bin/python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+    && /databricks/python3/bin/python -m pip install torch<2.6 --index-url https://download.pytorch.org/whl/cpu
 
 RUN mkdir -p /home/libraries
 
