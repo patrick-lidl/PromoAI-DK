@@ -70,6 +70,8 @@ class AptPreProcessorBase:
         columns_to_distribute: list[str] | None = None,
         distribute_first_week: float = 0.8,
         assign_pseudo_item_number: bool = False,
+        pw_start_dict: dict[str, int] | None = None,
+        # limit_promo_days: tuple[int, int] | None,
     ) -> None:
         """Inits the instance."""
         self.country = country_short
@@ -88,6 +90,7 @@ class AptPreProcessorBase:
         self.columns_to_distribute = columns_to_distribute
         self.distribute_first_week = distribute_first_week
         self.assign_pseudo_item_number = assign_pseudo_item_number
+        self.pw_start_dict = pw_start_dict
 
     @property
     def table_path(self):
@@ -218,6 +221,14 @@ class AptPreProcessorBase:
 
         df["FIRST_PROMO_DAY"] = pd.to_datetime(df["valid_from"])
         df["LAST_PROMO_DAY"] = pd.to_datetime(df["valid_to"])
+
+        if not self.pw_start_dict:
+            df["DATE"] = df["DATE"].fillna(
+                pd.to_datetime(df["FIRST_PROMO_DAY"].dt.strftime("%G%V") + "1", format="%G%V%w")
+            )
+        else:
+            df = self._transform_to_promo_week(df)
+
         # if promo is over several weeks, split it into two or more weeks
         df["DATE"] = df.apply(
             lambda row: pd.date_range(
@@ -253,9 +264,6 @@ class AptPreProcessorBase:
                     axis=0,
                 ),
             )
-
-        # is this needed?
-        df["DATE"] = df["DATE"].fillna(pd.to_datetime(df["FIRST_PROMO_DAY"].dt.strftime("%G%V") + "1", format="%G%V%w"))
 
         df["FIRST_PROMO_DAY"] = df["FIRST_PROMO_DAY"].clip(lower=df["DATE"])
         df["LAST_PROMO_DAY"] = df["LAST_PROMO_DAY"].clip(upper=df["DATE"] + pd.Timedelta(days=6))
@@ -307,6 +315,36 @@ class AptPreProcessorBase:
         df["CAMPAIGN_AMOUNT"] = df["CAMPAIGN_AMOUNT_NEW"].fillna(df["CAMPAIGN_AMOUNT"]).astype(float)
 
         return df[self.columns_to_keep + list(self.binary_feature_conditions.keys())].reset_index(drop=True)
+
+    @staticmethod
+    def _transform_to_promo_week(df: pd.DataFrame, pw_dict: dict[str, int]) -> pd.DataFrame:
+        pw_dict["2099-01-01"] = 0
+        thresholds = list(pw_dict.keys())
+        vals = list(pw_dict.values())[:-1]
+        ranges = [(thresholds[i], thresholds[i + 1]) for i in range(len(thresholds) - 1)]
+        starts = list(zip(ranges, vals))
+
+        dfs = []
+        for start in starts:
+            start = start[0][0]
+            end = start[0][1]
+            val = start[1]
+            df_temp = df[(df.FIRST_PROMO_DAY >= start) & (df.FIRST_PROMO_DAY < end)].copy()
+            df_temp["prom_day"] = 0  # (df_temp.FIRST_PROMO_DAY.dt.day_of_week - val) % 7
+            df_temp["prom_week"] = (
+                np.where(
+                    df_temp.FIRST_PROMO_DAY.dt.day_of_week < val, -1, 0
+                )  # ToDo check if -1, 0 or 0, 1 makes more sense
+                + df_temp["FIRST_PROMO_DAY"].dt.isocalendar().week
+            )
+            df_temp["promo_year"] = df_temp.FIRST_PROMO_DAY.dt.year
+            df["Date"] = (
+                df["promo_year"].astype(str) + "-" + df["prom_week"].astype(str) + "-" + df["prom_day"].astype(str)
+            )
+            df_temp = df_temp.drop(["prom_day", "prom_week"], axis=1)
+            dfs.append(df_temp)
+
+        return pd.concat(dfs)
 
     @cached_property
     def apt_promoai_pd(self):

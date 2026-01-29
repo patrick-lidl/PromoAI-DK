@@ -18,6 +18,8 @@ class ProcessApt(Pipeline):
             filters_to_apply=self.config.filters_to_apply,
             date_input_format=self.config.date_input_format,
             assign_pseudo_item_number=self.config.get("assign_pseudo_item_number", False),
+            pw_start_dict=self.config.get("promo_week_start", None),
+            # limit_promo_days=self.config.get("limit_promo_days", None),
         ).apt_promoai_pd
 
         df = df.drop(columns=["Listungsart", "AKTIONS_CATEGORY"])

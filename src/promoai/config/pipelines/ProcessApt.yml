@@ -14,3 +14,7 @@ binary_feature_conditions:
   TV: ".*TV.*"
   BILLBOARD: ".*SKYLTNING UTANFÖR BUTIK.*"
   IN_AD: "^(?!.*EJ I REKLAM).*"
+promo_week_start:
+  "2021-01-01": 0
+  "2023-02-16": 3
+  "2025-03-26": 0
