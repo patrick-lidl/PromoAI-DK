@@ -40,9 +40,7 @@ class PromoPotential(Pipeline):
                 Potential purchases curve for item categories on specific start and end days of the week
         """
 
-        df, curve = self.create_promo_potential(daily_promo_sales, item_store_stock)
-
-        df = self.filter_to_promo_days(df, apt_promo_extract)
+        df, curve = self.create_promo_potential(daily_promo_sales, item_store_stock, apt_promo_extract)
 
         output_by_week = self.create_output_by_week(df)
 
@@ -217,6 +215,7 @@ class PromoPotential(Pipeline):
         self,
         daily_promo_sales: "DuckDataFrame",
         item_store_stock: "DuckDataFrame",
+        apt_promo_extract: "DuckDataFrame",
     ) -> tuple["DuckDataFrame", "DuckDataFrame"]:
         # Add the week of year column
         daily_promo_sales = (
@@ -224,6 +223,9 @@ class PromoPotential(Pipeline):
             .withColumn(c.YEAR_WEEK, F.expr(f"strftime('%G-W%V', {c.DATE})"))
             .withColumn(c.DATE, F.col(c.DATE).cast("datetime"))
         )
+
+        # Filter to promo days BEFORE building the shell and calculating censoring/curve
+        daily_promo_sales = self.filter_to_promo_days(daily_promo_sales, apt_promo_extract)
 
         shell_date_yw_item = daily_promo_sales.select([c.DATE, c.YEAR_WEEK, c.SRC_ORIG_ITEM_NR]).dropDuplicates()
         shell_store = daily_promo_sales.select([c.STORE_ID]).dropDuplicates()
@@ -305,4 +307,5 @@ class PromoPotential(Pipeline):
             .withColumn(c.POTENTIAL_PURCHASES, F.expr(f"CAST(ROUND({c.POTENTIAL_PURCHASES}, 4) as FLOAT)"))
         )  # drop unnecessary decimals and cast to save memory
 
+        return df, curve
         return df, curve
