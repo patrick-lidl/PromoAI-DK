@@ -9,7 +9,7 @@ WITH
             UAPC.DATA_SHARED_LDL.P_LEW_MART_MSI_V_ORG_STORE_MERGE AS fil
         WHERE
             -- only BGES, remove duplicates
-            fil.ASPECT_ID = 1 
+            fil.ASPECT_ID = 1
             AND fil.CLIENT_ID = {{client_id}}
     ),
     CTE_ITEM AS (
@@ -20,10 +20,10 @@ WITH
             uwg.ITEMGROUP_INT_ID
         FROM
             UAPC.DATA_SHARED_LDL.P_LEW_MART_MSI_V_ITM_ITEM itm
-            LEFT JOIN UAPC.DATA_SHARED_LDL.P_LEW_MART_MSI_V_ITM_SUBITEMGROUP uwg 
+            LEFT JOIN UAPC.DATA_SHARED_LDL.P_LEW_MART_MSI_V_ITM_SUBITEMGROUP uwg
                 ON uwg.SUBITEMGROUP_ID = itm.SUBITEMGROUP_ID -- WGI_ID
         WHERE
-            itm.CLIENT_ID = {{client_id}} 
+            itm.CLIENT_ID = {{client_id}}
             -- remove non-food
             AND uwg.ITEMGROUP_INT_ID NOT IN (70, 7)
     )
@@ -76,11 +76,11 @@ FROM
     UAPC.DATA_SHARED_LDL.P_LEW_MART_MSI_V_STC_STORE_ITEM AS itm_st
 
     -- Article Info
-    JOIN CTE_ITEM 
+    JOIN CTE_ITEM
         ON CTE_ITEM.CLIENT_ID = itm_st.CLIENT_ID AND CTE_ITEM.ITEM_ID = itm_st.ITEM_ID
 
     -- Store Info
-    JOIN CTE_STORES AS stores 
+    JOIN CTE_STORES AS stores
         ON stores.STORE_ID = itm_st.STORE_ID AND stores.CLIENT_ID = itm_st.CLIENT_ID
 
     -- Successor Stores
@@ -91,7 +91,7 @@ FROM
         FROM CTE_STORES
         WHERE CTE_STORES.MOVE_TO_STORE_ID = CTE_STORES.STORE_ID
     ) AS fil_mov ON fil_mov.MOVE_TO_STORE_ID = stores.MOVE_TO_STORE_ID
-    
+
     JOIN (
         SELECT
             SRC_ORIG_ITEM_NR,
@@ -99,7 +99,7 @@ FROM
             LAST_PROMO_DAY
         FROM {{"APT_PROMO_EXTRACT"|expand_table_name}}
         WHERE DATE < '{{train_date|add_days(7)}}'
-    ) apt 
+    ) apt
         ON CAST(CTE_ITEM.ORIG_ITEM_NR AS VARCHAR) = apt.SRC_ORIG_ITEM_NR
         -- day before start day of promotion is relevant for the start of day stock of the first promo day
         -- which is the lag of the end of day stock of the day before

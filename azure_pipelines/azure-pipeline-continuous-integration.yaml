@@ -81,7 +81,7 @@ stages:
                     echo "##[command]Cleaning up disk space before installing dependencies."
                     echo "##[command]Initial disk space:"
                     df -h
-                    
+
                     pip cache purge
 
                     sudo rm -rf /usr/share/dotnet
@@ -89,7 +89,7 @@ stages:
                     sudo rm -rf /usr/local/share/boost
                     sudo rm -rf /usr/share/swift
                     sudo rm -rf /usr/share/miniconda
-                    
+
                     echo "##[command]Disk space after cleanup:"
                     df -h
                   displayName: 'Clean Up Build Agent Disk Space'
