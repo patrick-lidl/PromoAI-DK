@@ -20,6 +20,7 @@ class PromoPredictions(Pipeline):
                 batch,
                 predict_quantiles=False,
                 cap_by_apt_amount=self.config.get("cap_by_apt_amount", True),
+                cap_factor=self.config.get("cap_by_apt_amount", 1),
             )
             historical_predictions_list.append(batch_predictions)
         historical_promo_predictions = pd.concat(historical_predictions_list, ignore_index=True)
@@ -28,11 +29,11 @@ class PromoPredictions(Pipeline):
         future_apt = future_apt[future_apt[c.CAMPAIGN_TYPE].isin([NORMAL, LIDL_PLUS])]
         future_apt = future_apt[future_apt[c.CATEGORY_1].isin([ASSORTMENT, IN_OUT])]
 
-        # HOTFIX: rename column until regular fix in apt data is merged in main
-        future_apt.rename(columns={"PRICE_x": c.PRICE}, inplace=True)
-
         future_apt_predictions = promo_model.predict(
-            future_apt, predict_quantiles=False, cap_by_apt_amount=self.config.get("cap_by_apt_amount", True)
+            future_apt,
+            predict_quantiles=False,
+            cap_by_apt_amount=self.config.get("cap_by_apt_amount", True),
+            cap_factor=self.config.get("cap_factor", 1.0),
         )
         future_apt_predictions = future_apt_predictions.dropna(subset=["PURCHASES_PROMO"])
 

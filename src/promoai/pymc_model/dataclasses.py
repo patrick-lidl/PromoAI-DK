@@ -39,6 +39,7 @@ class VariablesModelAssortment:
     log_uplift: np.ndarray
     log_promo_depth: np.ndarray
     lp_promotion: np.ndarray
+    not_in_ad: np.ndarray
     psychological_thresholds: pd.DataFrame
     binary_feature_covariates: pd.DataFrame
     weight: np.ndarray
@@ -81,6 +82,7 @@ class VariablesModelInout:
     binary_feature_covariates: pd.DataFrame
     log_promo_depth: np.ndarray
     lp_promotion: np.ndarray
+    not_in_ad: np.ndarray
     is_simplified: np.ndarray
     log_uplift: np.ndarray
     weight: np.ndarray

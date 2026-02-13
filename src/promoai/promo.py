@@ -43,4 +43,6 @@ class Promo(Pipeline):
             "binary_feature_parameters": model.binary_feature_parameters,
             "thresholds_parameters": model.thresholds_parameters,
             "non_linearity": model.non_linearity,
+            "not_in_ad_reduction": model.not_in_ad_reduction,
+            "not_in_ad_reduction_lp": model.not_in_ad_reduction_lp,
         }

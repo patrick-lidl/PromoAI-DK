@@ -75,6 +75,8 @@ required_kollis_in_ad:
   BEMERKUNG_WG_1: 67
   BEMERKUNG_WG_2: 71
   BEMERKUNG_WG_3: 67
+# When true, items not in ad are included in training and a reduction factor is estimated
+estimate_in_ad_effect: false
 # Pooling can be benefitial for homogeneous categories, where one category lacks observations
 pooling_config: {}
 # example:

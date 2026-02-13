@@ -288,7 +288,6 @@ class Preprocessing(Pipeline):
         is_active = df[c.ACTIVE_FLAG]
         is_standard_promo = df[c.CAMPAIGN_TYPE] == NORMAL
         is_lp_promo = df[c.CAMPAIGN_TYPE] == LIDL_PLUS
-        in_ad = df[c.IN_AD]
         has_promo_purchases = df[c.PURCHASES_PROMO] > 0
         reasonable_potential = ~(df[c.POTENTIAL_PURCHASES] / df[c.PURCHASES_PROMO] > 3)
         CATEGORY_IN_SCOPE_PROMO = [ASSORTMENT, IN_OUT, SEASON]
@@ -302,7 +301,6 @@ class Preprocessing(Pipeline):
 
         df[c.PROMO_MODEL_IN_SCOPE] = (
             (is_standard_promo | is_lp_promo)
-            & in_ad
             & category_in_scope
             & is_active
             & has_promo_purchases

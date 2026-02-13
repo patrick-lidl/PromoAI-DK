@@ -42,6 +42,7 @@ class TrainerInout(TrainerBase):
         output_by_category,
         mlflow_client: MlflowClient,
         mlflow_run_id: str,
+        estimate_in_ad_effect: bool = False,
     ):
         super().__init__(
             df,
@@ -55,6 +56,7 @@ class TrainerInout(TrainerBase):
             mapping_tables,
             mlflow_client,
             mlflow_run_id,
+            estimate_in_ad_effect=estimate_in_ad_effect,
         )
         self.output_by_category = output_by_category
 
@@ -98,6 +100,11 @@ class TrainerInout(TrainerBase):
             psychological_thresholds=self.df[self.psychological_thresholds],
             binary_feature_covariates=self.df[self.binary_features].fillna(0).astype(int),
             lp_promotion=(self.df[c.CAMPAIGN_TYPE] == LIDL_PLUS).to_numpy().astype(int),
+            not_in_ad=(
+                self.df[c.NOT_IN_AD].to_numpy().astype(int)
+                if self.estimate_in_ad_effect
+                else np.zeros(len(self.df), dtype=int)
+            ),
             log_promo_depth=np.log(self.df[c.PROMO_DEPTH]),
             is_simplified=self.df.groupby([get_encoded(c.SRC_ORIG_ITEM_NR)])[c.OBSERVATION]
             .size()
@@ -211,7 +218,7 @@ class TrainerInout(TrainerBase):
             # Likelihood #
             ##############
 
-            mu = (
+            mu_base = (
                 (
                     product_promo_elasticity[self.mapping_tables.observation_to_product]
                     + lp_product_promo_elasticity_deflection[self.mapping_tables.observation_to_product]
@@ -225,6 +232,37 @@ class TrainerInout(TrainerBase):
                 + pm.math.dot(self.variables.psychological_thresholds, self.parameters.thresholds_parameters)  # type: ignore
                 + pm.math.dot(self.variables.binary_feature_covariates, self.parameters.binary_features)  # type: ignore
             )
+
+            if self.estimate_in_ad_effect:
+                ########################
+                # Not-In-Ad Reduction  #
+                ########################
+
+                not_in_ad_reduction = pm.Uniform(  # noqa: F841
+                    "not_in_ad_reduction",
+                    lower=0,
+                    upper=1,
+                )
+
+                not_in_ad_reduction_lp = pm.Uniform(  # noqa: F841
+                    "not_in_ad_reduction_lp",
+                    lower=0,
+                    upper=1,
+                )
+
+                # For items not in ad, reduce the uplift: (uplift - 1) * reduction + 1
+                reduction = (
+                    not_in_ad_reduction * (1 - self.variables.lp_promotion)
+                    + not_in_ad_reduction_lp * self.variables.lp_promotion
+                )
+                uplift_in_ad = pm.math.exp(mu_base)  # type: ignore
+                uplift_effective = (uplift_in_ad - 1) * reduction + 1
+                mu_not_in_ad = pm.math.log(uplift_effective)  # type: ignore
+
+                # Switch between in-ad and not-in-ad mu based on the NOT_IN_AD flag
+                mu = pm.math.switch(self.variables.not_in_ad, mu_not_in_ad, mu_base)  # type: ignore
+            else:
+                mu = mu_base
 
             y_obs = pm.Normal(  # noqa: F841
                 "y_obs",

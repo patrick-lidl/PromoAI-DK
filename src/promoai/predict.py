@@ -40,10 +40,11 @@ def aggregate_to_quantiles(
     return out_data.rename(columns={[column for column in out_data.columns if "level_" in column][0]: c.QUANTILE})
 
 
-def cap_prediction_by_campaign_amount(df: DataFrame) -> DataFrame:
+def cap_prediction_by_campaign_amount(df: DataFrame, cap_factor: float = 1) -> DataFrame:
+    capaign_amount_adjusted = df[c.CAMPAIGN_AMOUNT] * cap_factor
     if c.CAMPAIGN_AMOUNT in df.columns:
         df[c.PURCHASES_PROMO] = df[c.PURCHASES_PROMO].where(
-            df[c.CAMPAIGN_AMOUNT] == 0, df[[c.PURCHASES_PROMO, c.CAMPAIGN_AMOUNT]].min(axis=1)
+            df[c.CAMPAIGN_AMOUNT] == 0, np.minimum(df[c.PURCHASES_PROMO], capaign_amount_adjusted)
         )
     return df
 
@@ -65,12 +66,15 @@ def predict(
     non_linearity: DataFrame,
     promo_potential_purchases_curve_by_category_days: DataFrame,
     cap_by_apt_amount: bool = True,
+    cap_factor: float = 1,
     predict_quantiles: bool = False,
     lower_interval: float = 0.1,
     upper_interval: float = 0.9,
     pooling_config: dict[str, dict[str, str]] | None = None,
     censor_uplift_threshold: float | None = None,  # set to 1 if you want at least positive uplift
     predict_whole_week: bool = False,
+    not_in_ad_reduction: float = 1.0,
+    not_in_ad_reduction_lp: float = 1.0,
 ) -> DataFrame:
     """
     By default we predict for the whole week, including non campaign days.
@@ -232,6 +236,16 @@ def predict(
         / non_linearity.iloc[0, 0]  # type: ignore
     )
 
+    # Apply not-in-ad reduction: items not in ad get a reduced uplift
+    # Formula: effective_uplift = (uplift - 1) * reduction + 1
+    if c.IN_AD in out.columns:
+        is_not_in_ad = (~out[c.IN_AD].fillna(True)).astype(int)
+        reduction = (
+            is_not_in_ad * (not_in_ad_reduction * (1 - is_lp_promo) + not_in_ad_reduction_lp * is_lp_promo)
+            + (1 - is_not_in_ad) * 1.0
+        )
+        out[c.UPLIFT] = (out[c.UPLIFT] - 1) * reduction + 1
+
     out = out.merge(
         promo_potential_purchases_curve_by_category_days,
         on=[c.CATEGORY_2, c.START_DAY, c.END_DAY],
@@ -249,7 +263,7 @@ def predict(
         out[c.PURCHASES_PROMO] = out[c.BASELINE] * out[c.CURVE] * out[c.UPLIFT]
 
     if cap_by_apt_amount:
-        out = cap_prediction_by_campaign_amount(out)
+        out = cap_prediction_by_campaign_amount(out, cap_factor)
     out = aggregate_to_quantiles(out, predict_quantiles, lower_interval, upper_interval)
 
     out = out[[c.DATE, c.SRC_ORIG_ITEM_NR, c.PROMO_PRICE, c.PURCHASES_PROMO, c.BASELINE, c.QUANTILE, c.UPLIFT]]

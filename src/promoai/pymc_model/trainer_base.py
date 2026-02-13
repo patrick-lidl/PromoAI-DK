@@ -33,9 +33,11 @@ class TrainerBase(ABC):
         mapping_tables: dict[str, DataFrame],
         mlflow_client: "MlflowClient",
         mlflow_run_id: str,
+        estimate_in_ad_effect: bool = False,
     ):
         self.df = df
         self._priors = priors
+        self.estimate_in_ad_effect = estimate_in_ad_effect
         self.prior_mean_by_feature = prior_mean_by_feature
         self.prior_std_by_feature = prior_std_by_feature
         self.binary_features = binary_features

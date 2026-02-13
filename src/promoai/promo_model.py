@@ -51,10 +51,12 @@ class PromoModel:
         mlflow_client: MlflowClient,
         mlflow_run_id: str,
         pooling_config: dict[str, dict[str, str]] | None = None,
+        estimate_in_ad_effect: bool = False,
         **kwargs,
     ) -> None:
         self.stan_settings = stan_settings
         self.priors = priors
+        self.estimate_in_ad_effect = estimate_in_ad_effect
         self.prior_mean_by_feature = prior_mean_by_feature
         self.prior_std_by_feature = prior_std_by_feature
         self.binary_features = binary_features
@@ -77,6 +79,11 @@ class PromoModel:
         self.baseline_demand = baseline_demand
         df = preprocessed_data.copy()
         df = df[df[c.PURCHASES_PROMO] > 250]
+        if self.estimate_in_ad_effect:
+            df[c.NOT_IN_AD] = (~df[c.IN_AD]).astype(int)
+        else:
+            df = df[df[c.IN_AD]]
+            df[c.NOT_IN_AD] = 0
 
         df = df.merge(baseline_demand, on=[c.SRC_ORIG_ITEM_NR, c.DATE], how="left", validate="1:1")
 
@@ -125,6 +132,7 @@ class PromoModel:
                 mapping_tables=mapping_tables,
                 mlflow_client=self.mlflow_client,
                 mlflow_run_id=self.mlflow_run_id,
+                estimate_in_ad_effect=self.estimate_in_ad_effect,
             )
 
             if category == ASSORTMENT:
@@ -271,6 +279,13 @@ class PromoModel:
         # instead of saving whole dataframe we just save a value since it should be uncorrelated with each product
         self.non_linearity = pd.DataFrame([output_by_parameter["non_linearity"]["VALUE"].median()])
 
+        if self.estimate_in_ad_effect:
+            self.not_in_ad_reduction = output_by_parameter["not_in_ad_reduction"]["VALUE"].median()
+            self.not_in_ad_reduction_lp = output_by_parameter["not_in_ad_reduction_lp"]["VALUE"].median()
+        else:
+            self.not_in_ad_reduction = 1.0
+            self.not_in_ad_reduction_lp = 1.0
+
         uncertainty_by_item = self.product_promo_elasticity.groupby(c.SRC_ORIG_ITEM_NR)["VALUE"].std().reset_index()
         uncertainty_by_item["UNCERTAINITY"] = np.where(
             uncertainty_by_item[c.VALUE] > 1.4,
@@ -301,6 +316,7 @@ class PromoModel:
         lower_interval: float = 0.1,
         upper_interval: float = 0.9,
         censor_uplift_threshold: float | None = None,
+        cap_factor: float = 1,
     ) -> DataFrame:
         """As of version 5.0.0 LIDL plus promotions are part of the model.
         Therefore the column c.CAMPAIGN_TYPE is required to be specicied in the input df.
@@ -309,6 +325,7 @@ class PromoModel:
         return predict(
             df=df,
             cap_by_apt_amount=cap_by_apt_amount,
+            cap_factor=cap_factor,
             predict_quantiles=predict_quantiles,
             lower_interval=lower_interval,
             upper_interval=upper_interval,
@@ -328,4 +345,6 @@ class PromoModel:
             promo_potential_purchases_curve_by_category_days=self.promo_potential_purchases_curve_by_category_days,
             pooling_config=self.pooling_config,
             censor_uplift_threshold=censor_uplift_threshold,
+            not_in_ad_reduction=self.not_in_ad_reduction,
+            not_in_ad_reduction_lp=self.not_in_ad_reduction_lp,
         )
