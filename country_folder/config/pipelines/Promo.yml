@@ -78,6 +78,12 @@ required_kollis_in_ad:
 # When true, items not in ad are included in training and a reduction factor is estimated
 estimate_in_ad_effect: false
 pooling_config: {}
+# Post-processing bounds for outlier parameters.
+# If the median of all draws for an item exceeds these bounds,
+# all draws for that item are shifted by the difference.
+parameter_bounds:
+  product_promo_elasticity: {}
+  product_promo_elasticity_intercept: {}
 # Pooling can be benefitial for homogeneous categories, where one category lacks observations
 # example:
 # CATEGORY_2

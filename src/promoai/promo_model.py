@@ -52,11 +52,13 @@ class PromoModel:
         mlflow_run_id: str,
         pooling_config: dict[str, dict[str, str]] | None = None,
         estimate_in_ad_effect: bool = False,
+        parameter_bounds: dict[str, dict[str, float]] | None = None,
         **kwargs,
     ) -> None:
         self.stan_settings = stan_settings
         self.priors = priors
         self.estimate_in_ad_effect = estimate_in_ad_effect
+        self.parameter_bounds = parameter_bounds if parameter_bounds is not None else dict()
         self.prior_mean_by_feature = prior_mean_by_feature
         self.prior_std_by_feature = prior_std_by_feature
         self.binary_features = binary_features
@@ -229,6 +231,30 @@ class PromoModel:
     def _round_prices(self, series: pd.Series) -> pd.Series:
         return (series + self.value_to_round_to).round() - self.value_to_round_to
 
+    def _clip_parameter_outliers(self, df: DataFrame, parameter_name: str) -> DataFrame:
+        """Post-process outlier draws by shifting all draws for an item when its median exceeds configured bounds.
+
+        If the median of all draws for an item is above `max`, all draws are shifted down by (median - max).
+        If the median is below `min`, all draws are shifted up by (min - median).
+        This preserves the variance structure across draws while bringing the item's center within bounds.
+        """
+        bounds = self.parameter_bounds.get(parameter_name)
+        if not bounds:
+            return df
+
+        min_bound = bounds.get("min")
+        max_bound = bounds.get("max")
+
+        median_by_item = df.groupby(c.SRC_ORIG_ITEM_NR)[c.VALUE].transform("median")
+
+        shift = pd.Series(0.0, index=df.index)
+        if max_bound is not None:
+            shift = shift.where(median_by_item <= max_bound, median_by_item - max_bound)
+        if min_bound is not None:
+            shift = shift.where(median_by_item >= min_bound, median_by_item - min_bound)
+        df[c.VALUE] = df[c.VALUE] - shift
+        return df
+
     def prepare_parameters_for_prediction(self, output_by_parameter_by_category) -> None:
         output_by_parameter = {
             parameter: (
@@ -272,6 +298,13 @@ class PromoModel:
         self.generic_elasticity = output_by_parameter["generic_elasticity"].copy()
         self.product_promo_elasticity_intercept = output_by_parameter["product_promo_elasticity_intercept"].copy()
         self.generic_intercept = output_by_parameter["generic_intercept"].copy()
+
+        self.product_promo_elasticity = self._clip_parameter_outliers(
+            self.product_promo_elasticity, "product_promo_elasticity"
+        )
+        self.product_promo_elasticity_intercept = self._clip_parameter_outliers(
+            self.product_promo_elasticity_intercept, "product_promo_elasticity_intercept"
+        )
 
         self.lp_generic_elasticity = output_by_parameter["lp_generic_elasticity"].copy()
         self.lp_generic_intercept = output_by_parameter["lp_generic_intercept"].copy()
