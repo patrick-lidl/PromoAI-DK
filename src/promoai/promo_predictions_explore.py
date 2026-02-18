@@ -47,7 +47,7 @@ class PromoPredictionsExplore(Pipeline):
         for start in range(0, len(lidl_item_info), batch_size):
             end = start + batch_size
             batch = lidl_item_info.iloc[start:end]
-            batch_preds = promo_model.predict(batch, predict_quantiles=False)
+            batch_preds = promo_model.predict(batch, predict_quantiles=False, cap_by_apt_amount=False)
             predictions.append(batch_preds)
         predictions_df = pd.concat(predictions, ignore_index=True)
 
