@@ -1,23 +1,22 @@
-node_type_id: Standard_D13_v2
-driver_node_type_id: Standard_D13_v2
+node_type_id: Standard_D16ds_v5
+driver_node_type_id: Standard_D16ds_v5
 autotermination_minutes: 10
-data_security_mode: NONE
+data_security_mode: SINGLE_USER
 custom_tags:
   ResourceClass: SingleNode
 spark_env_vars:
   PYSPARK_PYTHON: "/databricks/python3/bin/python3"
   STORAGE_CONTAINER_NAME: promoai
   MOUNT_POINT: "/dbfs/mnt/${STORAGE_CONTAINER_NAME}"
-  BASE_PATH: "/Workspace/Users/eric_henri.fischer@lidl.com/BG.country_folder.promoAI" # NEW COUNTRY: UPDATE
-  SQL_PATH: "/Workspace/Users/eric_henri.fischer@lidl.com/BG.country_folder.promoAI/sql" # NEW COUNTRY: UPDATE
+  BASE_PATH: "/dbfs/promoai"
+  SQL_PATH: "/dbfs/promoai/sql"
   CACHE_PATH: /dbfs/FileStore/cache
   DATA_PATH: /dbfs/mnt/promoai/data
   FLATFILE_PATH: /dbfs/mnt/promoai/input
-  PYARROW_IGNORE_TIMEZONE: "1"
+  MODEL_PATH: /dbfs/mnt/promoai/models
   MODULES_TO_LOAD_CONFIG_FROM: promoai
-  country_code_iso: BG
 num_workers: 0
-spark_version: 14.3.x-scala2.12
+spark_version: 18.0.x-scala2.13
 spark_conf:
   spark.master: local[*, 4]
   spark.databricks.cluster.profile: singleNode
@@ -27,6 +26,6 @@ azure_attributes:
   availability: ON_DEMAND_AZURE
   spot_bid_max_price: -1
 runtime_engine: STANDARD
-docker_image:
-  url: schwarzit-xx-sit-uapc-cdspbg-docker-local.jfrog.io/uapc-cdspbg-dbr_with_stan:0.1.6 # NEW COUNTRY: UPDATE
-  # and tag when you create docker
+cluster_log_conf:
+  dbfs:
+    destination: dbfs:/mnt/promoai/cluster_logs

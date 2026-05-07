@@ -14,7 +14,6 @@ class PromoPredictionsExplore(Pipeline):
     ) -> dict[str, DataFrame]:
         lidl_item_info = lidl_item_info.reset_index()
         lidl_item_info = lidl_item_info[lidl_item_info["ASSORTMENT_TYPE"] != "Ausgelistet"]
-        lidl_item_info = lidl_item_info[lidl_item_info[c.ACTIVE_FLAG]]
         lidl_item_info[c.DAT_VALID_UNTIL] = pd.to_datetime(lidl_item_info[c.DAT_VALID_UNTIL], errors="coerce")
         train_date = pd.to_datetime(self.train_date)
 

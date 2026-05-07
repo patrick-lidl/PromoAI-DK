@@ -1,18 +1,21 @@
-import duckdb.experimental.spark.sql.functions as F
-from duckdb.experimental.spark.sql.dataframe import DataFrame as DuckDataFrame
+from typing import TYPE_CHECKING
+
 from infrastructure_api import Pipeline
 from infrastructure_api.utils import SparkSessionType, get_spark_session
 
 import promoai.columns as c
 
+if TYPE_CHECKING:
+    from duckdb.experimental.spark.sql.dataframe import DataFrame as DuckDataFrame
+
 
 class PromoPotential(Pipeline):
     def run_content(
         self,
-        daily_promo_sales: DuckDataFrame,
-        active_item_info: DuckDataFrame,
-        shelflife: DuckDataFrame,
-        apt_promo_extract: DuckDataFrame,
+        daily_promo_sales: "DuckDataFrame",
+        active_item_info: "DuckDataFrame",
+        shelflife: "DuckDataFrame",
+        apt_promo_extract: "DuckDataFrame",
     ) -> dict[str, "DuckDataFrame"]:
         """
         Calculates potential purchases (curve) for different levels of aggregation
@@ -35,6 +38,7 @@ class PromoPotential(Pipeline):
             promo_potential_purchases_curve_by_category_days:
                 Potential purchases curve for item categories on specific start and end days of the week
         """
+        import duckdb.experimental.spark.sql.functions as F
 
         df, curve = self.create_promo_potential(daily_promo_sales)
 
@@ -68,6 +72,7 @@ class PromoPotential(Pipeline):
         self, promo_potential_purchases_curve_by_category: "DuckDataFrame", categories: list[str]
     ) -> "DuckDataFrame":
         spark = get_spark_session(SparkSessionType.duckdb)
+        import duckdb.experimental.spark.sql.functions as F
 
         days_of_week_range = range(len(self.config.days_of_week_stores_opened))
 
@@ -107,6 +112,7 @@ class PromoPotential(Pipeline):
         self, item_info: "DuckDataFrame", curve: "DuckDataFrame", categories: list[str]
     ) -> "DuckDataFrame":
         _SUM_CURVE = "SUM_CURVE"
+        import duckdb.experimental.spark.sql.functions as F
 
         return (
             curve.join(
@@ -123,6 +129,8 @@ class PromoPotential(Pipeline):
         )
 
     def create_output_by_week(self, sdf: "DuckDataFrame") -> "DuckDataFrame":
+        import duckdb.experimental.spark.sql.functions as F
+
         return (
             sdf
             # change day to monday (first day of week)
@@ -135,6 +143,8 @@ class PromoPotential(Pipeline):
         )
 
     def create_promo_potential(self, daily_promo_sales: "DuckDataFrame") -> tuple["DuckDataFrame", "DuckDataFrame"]:
+        import duckdb.experimental.spark.sql.functions as F
+
         # Add the week of year column
         daily_promo_sales = (
             daily_promo_sales.withColumn(c.PURCHASES, F.col(c.PURCHASES).cast("float"))

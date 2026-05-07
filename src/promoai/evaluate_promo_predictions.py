@@ -20,7 +20,7 @@ class EvaluatePromoPredictions(Pipeline):
 
     def _evaluate_predictions(self, active_item_info: DataFrame, promo_potential_purchases: DataFrame) -> DataFrame:
         predictions = (
-            self.data_manager.read_all_past_files("future_apt_predictions")
+            self.data_manager.load("future_apt_predictions", all_past_dates=True)
             .query(f"{c.DATE} > {c.TRAIN_DATE}")
             .query(f"{c.CAMPAIGN_TYPE}.isin(['{NORMAL}', '{LIDL_PLUS}'])")[
                 [

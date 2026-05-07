@@ -49,9 +49,12 @@ class VariablesModelAssortment:
 class SamplerConfigsModel:
     draws: int
     tune: int
+    chains: int
+    cores: int
     progressbar: bool | str
     return_inferencedata: bool
     target_accept: float
+    nuts_sampler: str
     nuts_sampler_kwargs: dict[str, Any]
 
 

@@ -3,7 +3,7 @@ from infrastructure_api import Pipeline
 from pandas.core.api import DataFrame
 
 import promoai.columns as c
-from promoai.constants import ASSORTMENT, GENERAL_LIDL_PLUS_COUPONS, IN_OUT, LIDL_PLUS, NORMAL, SEASON
+from promoai.constants import ASSORTMENT, GENERAL_LIDL_PLUS_COUPONS, IN_OUT, LIDL_PLUS, NORMAL
 from promoai.utils import change_day_to_monday, create_year_week_from_date, full_union, get_salary_week
 
 
@@ -110,7 +110,6 @@ class Preprocessing(Pipeline):
                     c.CATEGORY_2,
                     c.ITEM_SHORT_DESCRIPTION,
                     c.TYPE,
-                    c.ACTIVE_FLAG,
                     c.VAT,
                 ]
             ],
@@ -125,8 +124,6 @@ class Preprocessing(Pipeline):
         one_join = df.groupby([c.SRC_ORIG_ITEM_NR, c.DATE])[c.DATE].transform("size") == 1
         date_filter = (df[c.DATE] >= df[c.DAT_REC_START]) & (df[c.DATE] <= df[c.DAT_REC_END])
         df = df[no_join | one_join | date_filter]
-
-        df[c.ACTIVE_FLAG] = df[c.ACTIVE_FLAG].fillna(False).astype(bool)
 
         if df.empty:
             raise ValueError("No data after applying date scope")
@@ -285,12 +282,11 @@ class Preprocessing(Pipeline):
         """
         Adds a flag to df indicating whether the promo is in scope or not.
         """
-        is_active = df[c.ACTIVE_FLAG]
         is_standard_promo = df[c.CAMPAIGN_TYPE] == NORMAL
         is_lp_promo = df[c.CAMPAIGN_TYPE] == LIDL_PLUS
         has_promo_purchases = df[c.PURCHASES_PROMO] > 0
         reasonable_potential = ~(df[c.POTENTIAL_PURCHASES] / df[c.PURCHASES_PROMO] > 3)
-        CATEGORY_IN_SCOPE_PROMO = [ASSORTMENT, IN_OUT, SEASON]
+        CATEGORY_IN_SCOPE_PROMO = [ASSORTMENT, IN_OUT]
 
         category_in_scope = df[c.CATEGORY_1].str.contains("|".join(CATEGORY_IN_SCOPE_PROMO))
 
@@ -302,7 +298,6 @@ class Preprocessing(Pipeline):
         df[c.PROMO_MODEL_IN_SCOPE] = (
             (is_standard_promo | is_lp_promo)
             & category_in_scope
-            & is_active
             & has_promo_purchases
             & reasonable_potential
             & include

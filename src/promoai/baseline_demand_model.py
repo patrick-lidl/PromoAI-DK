@@ -1,22 +1,58 @@
+import gc
+import logging
+import os
+
 import pandas as pd
 from infrastructure_api import Pipeline
 from pandas.core.api import DataFrame
 
 import promoai.columns as c
-from promoai.constants import ASSORTMENT, IN_OUT, SEASON
+from promoai.constants import ASSORTMENT, IN_OUT
 from promoai.utils import change_day_to_monday, full_union
 
 
 class BaselineDemandModel(Pipeline):
-    CATEGORY_IN_SCOPE_PROMO = [ASSORTMENT, IN_OUT, SEASON]
+    CATEGORY_IN_SCOPE_PROMO = [ASSORTMENT, IN_OUT]
     CATEGORY_IN_SCOPE_BASELINE = [ASSORTMENT]
 
     DEFAULT_UPLIFT = 5
 
     tables_to_save_on_snowflake = ["baseline_demand"]
 
+    @staticmethod
+    def _filter_to_current_consecutive_period(preprocessed_data: DataFrame) -> DataFrame:
+        """Keep only rows belonging to each item's current consecutive type period.
+
+        If an item switched from IN_OUT to ASSORTMENT, only the ASSORTMENT rows
+        from the latest consecutive run are kept (and vice versa).
+        """
+        periods = (
+            preprocessed_data[[c.SRC_ORIG_ITEM_NR, c.CATEGORY_1, c.DAT_REC_START, c.DAT_REC_END]]
+            .drop_duplicates()
+            .sort_values([c.SRC_ORIG_ITEM_NR, c.DAT_REC_START])
+        )
+
+        # Current type = type of the latest validity period per item
+        current_type = periods.groupby(c.SRC_ORIG_ITEM_NR)[c.CATEGORY_1].last().rename("CURRENT_TYPE")
+        periods = periods.merge(current_type, on=c.SRC_ORIG_ITEM_NR)
+
+        # Walk backwards from the latest period: keep consecutive periods with the same type
+        periods["IS_CURRENT_TYPE"] = periods[c.CATEGORY_1] == periods["CURRENT_TYPE"]
+        shifted = periods.groupby(c.SRC_ORIG_ITEM_NR)["IS_CURRENT_TYPE"].shift(-1)
+        periods["TYPE_CHANGE"] = shifted.notna() & (shifted != periods["IS_CURRENT_TYPE"])
+        # Count type changes strictly after each row
+        total_changes = periods.groupby(c.SRC_ORIG_ITEM_NR)["TYPE_CHANGE"].transform("sum")
+        periods["CHANGES_AFTER"] = total_changes - periods.groupby(c.SRC_ORIG_ITEM_NR)["TYPE_CHANGE"].cumsum()
+        current_periods = periods[periods["IS_CURRENT_TYPE"] & (periods["CHANGES_AFTER"] == 0)]
+
+        # Filter preprocessed_data to only keep rows matching these validity periods
+        keep = current_periods[[c.SRC_ORIG_ITEM_NR, c.DAT_REC_START, c.DAT_REC_END]]
+        return preprocessed_data.merge(keep, on=[c.SRC_ORIG_ITEM_NR, c.DAT_REC_START, c.DAT_REC_END])
+
     def run_content(self, preprocessed_data: DataFrame) -> dict[str, DataFrame]:
         """All content can be fit neatly the DS logic so it is directly called and returned"""
+
+        preprocessed_data = self._filter_to_current_consecutive_period(preprocessed_data)
 
         baseline_demand_assortment = self.create_baseline_demand_assortment(preprocessed_data)
 
@@ -29,8 +65,6 @@ class BaselineDemandModel(Pipeline):
         return {"baseline_demand": baseline_demand}
 
     def create_baseline_demand_assortment(self, preprocessed_data):
-        from promoai.neural_wrapper import run_neural_prophet_weekly
-
         data_in_scope = self.create_data_in_scope(preprocessed_data)
         df = self.add_missing_dates(data_in_scope)
         df = self.create_baseline(df)
@@ -67,17 +101,15 @@ class BaselineDemandModel(Pipeline):
             .tolist()
         )
 
-        out, _ = run_neural_prophet_weekly(
-            df=data_to_model,
+        out = self._predict_with_chronos(
+            data_to_model,
             steps_to_predict=60,
-            neural_prophet_kwargs=self.config.neural_prophet_kwargs_assortment,
             value_column=c.BASELINE,
             id_column=c.SRC_ORIG_ITEM_NR,
-            date_column=c.DATE,
             ids_with_average=ids_with_average,
         )
 
-        return out
+        return pd.concat([data_to_model, out])
 
     def create_baseline(self, df: DataFrame) -> DataFrame:
         df = df.sort_values([c.SRC_ORIG_ITEM_NR, c.DATE])
@@ -93,6 +125,8 @@ class BaselineDemandModel(Pipeline):
 
     @staticmethod
     def add_missing_dates(df: DataFrame) -> DataFrame:
+        if df.empty:
+            return df
         dates_by_item = df.groupby(c.SRC_ORIG_ITEM_NR)[c.DATE].agg(["min", "max"]).reset_index()
         dates: DataFrame = dates_by_item[["min", "max"]].drop_duplicates()
         dates = full_union(
@@ -113,7 +147,6 @@ class BaselineDemandModel(Pipeline):
 
         df = preprocessed_data.copy()
 
-        is_active = df[c.ACTIVE_FLAG]
         is_promo = df[c.IS_PROMO]
 
         category_in_scope_baseline = df[c.CATEGORY_1].str.contains("|".join(self.CATEGORY_IN_SCOPE_BASELINE))
@@ -122,7 +155,7 @@ class BaselineDemandModel(Pipeline):
 
         df = df[df[c.PURCHASES] > 0]
 
-        df[c.BASELINE_MODEL_IN_SCOPE] = (~is_promo) & category_in_scope_baseline & is_active & include
+        df[c.BASELINE_MODEL_IN_SCOPE] = (~is_promo) & category_in_scope_baseline & include
 
         df = df.loc[
             df[c.BASELINE_MODEL_IN_SCOPE],
@@ -134,8 +167,7 @@ class BaselineDemandModel(Pipeline):
         # would not appear in dates_by_item otherwise, so it won't have a baseline for promo since
         # we clip by lowest date
         dates_by_item = (
-            preprocessed_data[preprocessed_data[c.ACTIVE_FLAG]]
-            .merge(df[[c.SRC_ORIG_ITEM_NR]].drop_duplicates())
+            preprocessed_data.merge(df[[c.SRC_ORIG_ITEM_NR]].drop_duplicates())
             .groupby([c.SRC_ORIG_ITEM_NR, c.DAT_REC_START, c.DAT_REC_END])[c.DATE]
             .min()
             .reset_index()
@@ -144,13 +176,17 @@ class BaselineDemandModel(Pipeline):
         dates_by_item[c.DAT_REC_START] = change_day_to_monday(dates_by_item[c.DAT_REC_START]).clip(
             lower=dates_by_item[c.DATE]
         )
+        dates_by_item = dates_by_item[dates_by_item[c.DAT_REC_START] <= dates_by_item[c.DAT_REC_END]]
 
         dates_by_item[c.DATE] = dates_by_item.apply(
             lambda row: pd.date_range(row[c.DAT_REC_START], row[c.DAT_REC_END], freq="7D").tolist(),
             axis=1,
+            result_type="reduce",
         )
 
         dates_by_item = dates_by_item[[c.DATE, c.SRC_ORIG_ITEM_NR]].explode(c.DATE)
+        dates_by_item[c.DATE] = pd.to_datetime(dates_by_item[c.DATE])
+        dates_by_item = dates_by_item.dropna(subset=[c.DATE])
 
         df = dates_by_item.merge(
             df[[c.SRC_ORIG_ITEM_NR, c.DATE, c.PURCHASES]], how="left", on=[c.DATE, c.SRC_ORIG_ITEM_NR]
@@ -186,18 +222,124 @@ class BaselineDemandModel(Pipeline):
         )
 
     def train_volume_index_model(self, volume_index_input: DataFrame) -> DataFrame:
-        from promoai.neural_wrapper import run_neural_prophet_weekly
-
         df = volume_index_input.assign(**{"DUMMY": 1}).rename(columns={c.PURCHASES: c.VOLUME_INDEX})
-        out, _ = run_neural_prophet_weekly(
+
+        out = self._predict_with_chronos(
             df,
             steps_to_predict=52,
-            neural_prophet_kwargs=self.config.neural_prophet_kwargs_volume_index,
             value_column=c.VOLUME_INDEX,
             id_column="DUMMY",
+            ids_with_average=[],
         )
 
         return pd.concat([df, out[out[c.DATE] > self.train_date]])[[c.DATE, c.VOLUME_INDEX]]
+
+    def _predict_with_chronos(
+        self,
+        df: DataFrame,
+        steps_to_predict: int,
+        value_column: str,
+        id_column: str,
+        ids_with_average: list[str],
+    ) -> DataFrame:
+        import torch
+
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+            gc.collect()
+
+        torch.set_num_threads(1)
+
+        logging.info("[CHRONOS] Starting _predict_with_chronos")
+        data = df.copy()
+        data[c.DATE] = pd.to_datetime(data[c.DATE])
+
+        if data.empty:
+            logging.warning("[CHRONOS] No data to predict, returning empty DataFrame")
+            return pd.DataFrame(columns=[c.DATE, id_column, value_column])
+
+        data_for_chronos = data[~data[id_column].isin(ids_with_average)]
+        data_for_average = data[data[id_column].isin(ids_with_average)]
+
+        last_date = data[c.DATE].max()
+        future_dates = pd.date_range(start=last_date + pd.Timedelta(weeks=1), periods=steps_to_predict, freq="W-MON")
+
+        results = []
+
+        if not data_for_chronos.empty:
+            unique_keys = data_for_chronos[id_column].unique().tolist()
+            logging.info(f"[CHRONOS] Predicting {steps_to_predict} steps for {len(unique_keys)} time series")
+
+            per_series_last = data_for_chronos.groupby(id_column)[c.DATE].max().reset_index()
+            future_df = per_series_last.assign(
+                **{
+                    c.DATE: per_series_last[c.DATE].apply(
+                        lambda d: pd.date_range(start=d + pd.Timedelta(weeks=1), periods=steps_to_predict, freq="W-MON")
+                    )
+                }
+            ).explode(c.DATE)
+            future_df[c.DATE] = pd.to_datetime(future_df[c.DATE])
+
+            chronos_config = (
+                self.config.chronos_config_databricks
+                if self.data_manager.on_databricks()
+                else self.config.chronos_config_local
+            )
+            logging.info(
+                f"[CHRONOS] Loading model: {chronos_config['model_name']} on device: {chronos_config['device']}"
+            )
+
+            from chronos import Chronos2Pipeline
+
+            model_name = chronos_config["model_name"]
+            if self.data_manager.on_databricks() and not os.path.isdir(model_name):
+                raise FileNotFoundError(
+                    f"Chronos model not found at '{model_name}'. Upload it using the 'upload:chronos-models' task."
+                )
+
+            model = Chronos2Pipeline.from_pretrained(
+                model_name,
+                device_map=chronos_config["device"],
+                dtype=torch.bfloat16,
+                local_files_only=self.data_manager.on_databricks(),
+            )
+            logging.info("[CHRONOS] Model loaded, starting prediction")
+
+            forecast = model.predict_df(
+                df=data_for_chronos,
+                future_df=future_df,
+                prediction_length=steps_to_predict,
+                quantile_levels=[0.5],
+                id_column=id_column,
+                timestamp_column=c.DATE,
+                target=value_column,
+            )
+
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
+            logging.info("[CHRONOS] Prediction complete")
+
+            chronos_forecast = forecast.rename(columns={"0.5": value_column})
+            chronos_forecast[value_column] = chronos_forecast[value_column].clip(lower=0).round(0)
+            chronos_forecast = chronos_forecast[[c.DATE, id_column, value_column]]
+            results.append(chronos_forecast)
+
+        if not data_for_average.empty:
+            average_values = (
+                data_for_average[data_for_average[c.DATE] > data_for_average[c.DATE].max() - pd.Timedelta(weeks=8)]
+                .groupby(id_column)[value_column]
+                .mean()
+                .reset_index()
+            )
+            average_forecast = average_values.merge(
+                pd.DataFrame(future_dates, columns=[c.DATE]),
+                how="cross",
+            )
+            average_forecast[value_column] = average_forecast[value_column].clip(lower=0).round(0)
+            results.append(average_forecast)
+
+        return pd.concat(results, ignore_index=True)[[c.DATE, id_column, value_column]]
 
     def preprocess_volume_index_data(self, preprocessed_data: DataFrame) -> DataFrame:
         df = preprocessed_data.copy()
@@ -212,8 +354,9 @@ class BaselineDemandModel(Pipeline):
     def add_in_out_to_baseline(
         preprocessed_data: DataFrame, baseline_demand_assortment: DataFrame, volume_index: DataFrame
     ) -> DataFrame:
-        df = preprocessed_data[preprocessed_data[c.PROMO_MODEL_IN_SCOPE]]
-        df = df[df[c.CATEGORY_1] == IN_OUT]
+        in_out_data = preprocessed_data[preprocessed_data[c.PROMO_MODEL_IN_SCOPE]]
+        in_out_data = in_out_data[in_out_data[c.CATEGORY_1] == IN_OUT]
+        df = in_out_data.copy()
         df[c.BASELINE] = df[c.PURCHASES_PROMO] / BaselineDemandModel.DEFAULT_UPLIFT
         df = df[[c.SRC_ORIG_ITEM_NR, c.BASELINE, c.DATE]].merge(
             volume_index[[c.DATE, c.VOLUME_INDEX]], how="left", validate="m:1"
@@ -222,6 +365,13 @@ class BaselineDemandModel(Pipeline):
         df = df.groupby([c.SRC_ORIG_ITEM_NR])[c.BASELINE].mean().reset_index()
 
         df = full_union(df, volume_index[[c.DATE, c.VOLUME_INDEX]])
+
+        # Restrict to dates within or after the item's IN_OUT period to avoid
+        # leaking baseline into dates when the item was in a different category
+        first_in_out_date = in_out_data.groupby(c.SRC_ORIG_ITEM_NR)[c.DATE].min().rename("_first_in_out_date")
+        df = df.merge(first_in_out_date, on=c.SRC_ORIG_ITEM_NR)
+        df = df[df[c.DATE] >= df["_first_in_out_date"]].drop(columns=["_first_in_out_date"])
+
         df[c.BASELINE] *= df[c.VOLUME_INDEX]
         df = df.drop(columns=[c.VOLUME_INDEX])
 

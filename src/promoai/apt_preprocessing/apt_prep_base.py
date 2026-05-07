@@ -121,9 +121,12 @@ class AptPreProcessorBase:
             pseudo_udf = udf(make_pseudo_item_number, StringType())
             data = data.withColumn(
                 "item_number",
-                F.coalesce(col("item_number"), pseudo_udf(col("ITEM_SHORT_DESC_1"))),
+                F.coalesce(
+                    col("item_number").cast(StringType()),
+                    pseudo_udf(col("ITEM_SHORT_DESC_1")),
+                ),
             )
-            data = data.filter(F.col("item_number") != "")
+            data = data.filter(F.col("item_number").isNotNull())
 
         if self.filters_to_apply["remove_row_entries_where_column_is_non_nullable"]:
             data = self._remove_row_entries_where_column_is_non_nullable(data)
@@ -173,7 +176,7 @@ class AptPreProcessorBase:
         condlist = [_is_lp & _is_offer, _is_lp & _is_coupon]
         choicelist = [LP_OFFERS, STANDARD_COUPON]
 
-        df[c.LIDL_PLUS_CATEGORY] = np.select(condlist, choicelist, default=np.nan)
+        df[c.LIDL_PLUS_CATEGORY] = np.select(condlist, choicelist, default=pd.NA)
 
         df = df[~(_is_lp & df[c.LIDL_PLUS_CATEGORY].isna())]
 
@@ -385,8 +388,12 @@ class AptPreProcessorBase:
             F.col("country_code"),
             F.col("promotionItem_promotionItemId").alias("promotion_id").cast(T.LongType()),
             F.col("promotionItem_item_itemNumber").alias("item_number").cast(T.IntegerType()),
-            F.col("promotionItem_promotionAction_validFrom").cast(T.DateType()).alias("valid_from"),
-            F.col("promotionItem_promotionAction_promotionActionPlanning_actionPrice_validTo")
+            F.when(F.col("promotionItem_promotionAction_validFrom") == "", None)
+            .otherwise(F.col("promotionItem_promotionAction_validFrom"))
+            .cast(T.DateType())
+            .alias("valid_from"),
+            F.when(F.col("promotionItem_promotionAction_promotionActionPlanning_actionPrice_validTo") == "", None)
+            .otherwise(F.col("promotionItem_promotionAction_promotionActionPlanning_actionPrice_validTo"))
             .cast(T.DateType())
             .alias("valid_to"),
             F.col("promotionItem_item_sellingPrice_price_amount").alias("default_price").cast(T.DecimalType(18, 5)),

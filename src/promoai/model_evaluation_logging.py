@@ -341,7 +341,7 @@ class ModelEvaluation:
                         "N_OBS": x.shape[0],
                     }
                 ),
-                include_groups=False,
+                include_groups=False,  # type: ignore[call-overload]
             )
             .query(
                 "N_OBS > 0" if filter_empty else "index == index"

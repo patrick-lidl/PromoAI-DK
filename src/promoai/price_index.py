@@ -21,7 +21,9 @@ class PriceIndex(Pipeline):
             baseline_year=self.config["inflation_baseline_year"],
         )
 
-        start_date = pd.to_datetime(self.data_manager.snowflake_kwargs["common"]["first_date_in_scope"])
+        start_date = pd.to_datetime(
+            self.data_manager._snowflake_manager.snowflake_kwargs["common"]["first_date_in_scope"]
+        )
         end_date = self.train_date + pd.Timedelta(weeks=self.config.timesteps_to_predict)
 
         inflation = inflation.rename(columns={"INDEX": c.PRICE_INDEX})
@@ -39,7 +41,9 @@ class PriceIndex(Pipeline):
             price_index[c.PRICE_INDEX].ffill() + price_index_increase.cumsum()
         )
 
-        price_index[c.PRICE_INDEX] = np.exp(price_index[c.PRICE_INDEX] - price_index.loc[0, c.PRICE_INDEX])
+        price_index[c.PRICE_INDEX] = np.exp(
+            price_index[c.PRICE_INDEX] - float(price_index.loc[0, c.PRICE_INDEX])  # type: ignore[arg-type]
+        )
 
         return {"price_index": price_index[[c.DATE, c.PRICE_INDEX]]}
 
@@ -51,7 +55,7 @@ class PriceIndex(Pipeline):
             f"{api_base_uri}/statistics/1.0/data/{dataset_code}?format=JSON&lang=EN"
             f"&sinceTimePeriod={curr_year}&freq=M&coicop={coicop}"
         )
-        response = requests.get(query_url)
+        response = requests.get(query_url, verify=False)
         response.raise_for_status()  # Raise an exception for 4xx or 5xx status codes
         geo_data = response.json()
         country_codes = geo_data["dimension"]["geo"]["category"]["label"]
@@ -71,7 +75,7 @@ class PriceIndex(Pipeline):
             f"&sinceTimePeriod={start_year}&geo={country_code}&unit={baseline_code}&freq=M&coicop={coicop}"
         )
         # Make the request to the Eurostat API
-        response = requests.get(query_url)
+        response = requests.get(query_url, verify=False)
         if response.status_code != 200:
             raise Exception(f"Could not get inflation data from Eurostat API (Status code = {response.status_code}")
         data = response.json()

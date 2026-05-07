@@ -15,38 +15,34 @@ You can use the asset to estimate the demand of promotions that are planned in t
 The necessary steps are outlined here and will be explained in more details in following sections.
 
 0. Create Azure Blob Storage Container named "promoai".
-1. Enable Databricks Container Services (dcs)
+0.1 Upload Chronos models to the `promoai` blob container by running `country_folder/tasks/upload_chronos_models.py`.
+1. Set up cluster dependencies via init script
 2. Copy files from country folder to your own repo
 3. Change config files to fit your country/conditions
-4. Set up docker repository and create docker image
-5. Set up databricks files and jobs from azure pipeline
-6. Create a Cluster on Databricks
-7. Test Docker Image
-8. Adjust PromoAI Asset to your country
-9. Train Model
-10. Predict with Model
+4. Set up databricks files and jobs from azure pipeline
+5. Create a Cluster on Databricks
+6. Validate environment on Databricks
+7. Adjust PromoAI Asset to your country
+8. Train Model
+9. Predict with Model
 
 After this setup, you can run the promoai jobs either manually or schedule it to run automatically.
 
 ### 0. Create Azure Blob Storage Container named "promoai" in your Azure Storage Account of your cdsp project in all stages dev, qas, prod
 
-### 1. Enable Docker Repo + Databricks Container Services
+### 0.1 Upload Chronos models to Azure Blob Storage
 
-- (if you already have a docker repo, skip this step): get access to docker repo for your cdsp workspace, please reach out to your CoP Platform contacts, so they can create a NSR it4you ticket for you. 
-- a workspace admin (usually DnA NAT lead) then needs to activate the custom docker image support in databricks as follows:
-   - install databricks CLI (newer go version required that can be installed via homebrew): https://docs.databricks.com/en/dev-tools/cli/install.html
-   - configure databricks cli by providing your host workspace url and token: databricks configure --token. The config file under ~/.databrickscfg should look sth. like this:
-      - host = https://adb-<your_workspace_id>.azuredatabricks.net/
-      - token = <your_token>
-   - enable docker image support in your workspace: https://docs.databricks.com/en/compute/custom-containers.html#enable-container-services
-   - if you encounter an connection error (e.g., that your ip address is blocked), then add a rule in proxifier for databricks with:
-      - Applications = databricks*
-      - Target Ports = 443
-      - Action = Proxy SOCKS5 se1-mwg-p03.schwarz:1080
-- if you have problems setting up docker, please reach out to the cop ops platforms teams channel
+Before running the pipelines, upload the required Chronos models to your `promoai` container:
 
-#### Experimental alternative (currently not fully operational)
-As we have moved on from STAN, all dependencies are managable from python. As an experimental feature (no guarantees, no support) we added an init_script file to the country_folder.
+```sh
+python country_folder/tasks/upload_chronos_models.py amazon/chronos-2 autogluon/chronos-2-synth autogluon/chronos-2-small
+```
+
+This script downloads models from Hugging Face and uploads them to Azure Blob Storage under `models/...`.
+
+### 1. Set up cluster dependencies via init script
+
+As we have moved on from STAN, dependencies are manageable from Python via the init script in the country_folder.
 In order to set up a cluster, you will have to follow these instructions:
 - copy the init_script.sh to databricks
 - create a cluster based on Runtime 15.4 LTS
@@ -61,7 +57,6 @@ your own repo and place it at **root level**. It should look like this: <br/>
 |_ azure_pipelines/ <br/>
 |_ config/ <br/>
 |_ sql/ <br/>
-|_ dockerfile  <br/>
 |_ run_pipeline_on_databricks.py       <br/>
 |_ ...   <br/>
 Push the changes to the remote repo and then clone your repo into your databricks workspace.
@@ -73,21 +68,9 @@ The yaml-files in azure-pipelines need to be adapted to your own workspace. Ther
 - set projectId (e.g. cdspse)
 - set projectCountry (most repos have the xx-prefix nowadays, but over time there were multiple naming standards)
 - set databricksWorkspaceUrl of each stage to your own databricks workspace
-- check if the pattern of ARTIFACTORY_NAME (line 104 in docker_build.yaml) matches the name of your docker repo (best to check on jfrog)
+- check project-specific variables in the deployment pipeline files (for example azure_pipelines/deploy_databricks_resources.yaml)
 
-### 4. Set up docker repository and create docker image
-
-The docker repository for your workspace (in case it does not yet exist), has to be ordered via an NSR.
-
-After receiving access to your own docker repo you can build the necessary docker image (databricks runtime).
-
-Steps:
-1. prepare pipeline (ADO -> pipelines -> New Pipeline -> Azure Git Repo -> Your Repo -> Existing YAML file -> azure_pipelines/docker_build.yaml)
-2. run the pipeline on a reasonable tag (either a number or semver are reasonable choices)
-
-In case you have problems or receive errors, which you cannot solve yourself reach out to the promoai-asset-team (see authors section in pyproject.toml)
-
-### 5. Set up databricks files/repo
+### 4. Set up databricks files/repo
 
 To run the promoai tasks on databricks there are two ways
 
@@ -100,7 +83,7 @@ Steps:
 1. prepare pipeline (ADO -> pipelines -> New Pipeline -> Azure Git Repo -> Your Repo -> Existing YAML file -> azure_pipelines/deploy_databricks_resources.yaml)
 2. run pipeline on chosen Stage
 
-### 6. Create a Cluster on Databricks
+### 5. Create a Cluster on Databricks
 - Create a cluster: DB Runtime = 14.3 LTS, Node type = Standard_DS14_v2 (112 GB Memory, 16 Cores). This big cluster is only needed for training and inference of the bayesian model (i.e., pipelines 'Promo' and 'PromoPredictions'). For all other pipelines, please create clone it and adjust the node type to a general purpose node with 14GB of Memory and 4 Cores to avoid unnecessary cloud costs.
 - Under "Advanced Options" set the following:
    - Spark -> Environment variables (Adjust to your workspace and country): CACHE_PATH=/dbfs/FileStore/cache
@@ -113,22 +96,17 @@ Steps:
                                      MODULES_TO_LOAD_CONFIG_FROM=promoai
                                      DATA_PATH=/dbfs/mnt/promoai/data
                                      country_code_iso=BG
-   - Docker -> Tick "Use your own Docker container" -> Set your own Docker image URL (e.g., schwarzit-xx-sit-uapc-cdspbg-docker-local.jfrog.io/uapc-cdspbg-dbr_with_stan:0.1.5 )
-     - Authentification: set to "Username and password"
-     - Username: Artifactory technical user (e.g., t-do-s-uapc-cdspbg)
-     - Password: ArtifactoryTechUserApiKey (-> take from Azure Key Vault)
 - Start the cluster
 
-### 7. Test Docker Image
-- Create a new notebook and check the version of the promoai package that is pre-installed in the docker image you just
-created with the azure pipeline. It should be the newest version avaiable on [jfrog](https://schwarzit.jfrog.io/ui/repos/tree/Properties/xx-sit-uapc-cop-pypi-local/promoai):
+### 6. Validate environment on Databricks
+- Create a new notebook and check the version of the promoai package available in your Databricks environment. It should be the newest version avaiable on [jfrog](https://schwarzit.jfrog.io/ui/repos/tree/Properties/xx-sit-uapc-cop-pypi-local/promoai):
 ```rb
 import promoai
 from importlib.metadata import version
 print(version("promoai"))
 ```
 
-### 8. Adjust PromoAI Asset to your own country
+### 7. Adjust PromoAI Asset to your own country
 
 #### General config adjustments
 - adjust general configs:
@@ -169,13 +147,13 @@ Example:
 - In the model _Frischfisch_ is then treated in the same as way _Geflügel/Fleisch_. Therefore, the categories should always be pooled with the category to which a similar price elasticity is expected
 - Pooling is necessary because it is difficult to calculate price elasticities for In & Out only categories as we do not have standard prices for them
 
-### 9. Train your model
+### 8. Train your model
 Define the train end date as environment variable like this: ``` TRAIN_DATE="2024-11-20" ```. If not defined, monday of last week will be chosen as cutoff. Execute the 'run_pipeline.py' script with pipelines=['Promo'] as an argument. This will execute all tasks upstream of
 the dependency graph of the promo pipeline. As of 04.12.24, this is: ItemInfo, ProcessApt, PromoPotential,
 Preprocessing, BaselineDemandModel, Promo, PromoPredictions. To visualize the dependency graph, you can use the 'create_dependency_graph'
 method from 'infrastructure_api.task_utils'.
 
-### 10. Predict with your model
+### 9. Predict with your model
 Execute the 'run_pipeline.py' script with pipelines=['PromoPredictions'] as an argument.
 
 

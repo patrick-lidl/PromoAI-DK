@@ -21,7 +21,7 @@ variables:
   - name: projectCountry
     value: xx
   - name: pythonVersion
-    value: 3.11
+    value: 3.12
   - name: deploymentStage
     value: DEV
   - name: deploymentStageShort
@@ -30,7 +30,7 @@ variables:
 resources:
   containers:
     - container: uapc-base
-      image: schwarzit-xx-sit-uapc-plf-public-docker-local.jfrog.io/uapc-project:v1.0.0
+      image: schwarzit-xx-sit-uapc-plf-public-docker-local.jfrog.io/uapc-project:v1.1.0
       endpoint: uapc-platform-docker-shared
 
 stages:
@@ -62,66 +62,38 @@ stages:
                     sudo apt-get install -y software-properties-common
                     sudo add-apt-repository ppa:deadsnakes/ppa -y
                     sudo apt-get update
-                    sudo apt-get install -y python3.11 python3.11-venv
-                  displayName: "Install Python 3.11"
+                    sudo apt-get install -y python3.12 python3.12-venv
+                  displayName: "Install Python 3.12"
                 - bash: |
                     # Replacement for 'UsePythonVersion'. Creates a venv and adds it's path to the $PATH for future tasks
-                    which python$(pythonVersion) || echo "not found"
-                    ls -la /usr/bin/python* || echo "Nno python in /usr/bin"
-                    echo "Python version: $(pythonVersion)"
                     python$(pythonVersion) -m venv prj-venv &&
                     echo "##vso[task.prependpath]$(pwd)/prj-venv/bin"
                   displayName: "Create python venv and prepend path"
                 - bash: |
-                    python -m pip install --upgrade pip && python -m pip install pre-commit pytest uv
+                    set -ux
+                    python -m pip install --upgrade pip wheel setuptools
                   env:
                     PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
-                  displayName: "install dependencies"
+                    PIP_EXTRA_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/$(projectCountry)-sit-uapc-$(projectId)-pypi-local/simple
+                  displayName: "Updating pip, setuptools and installing poetry"
                 - bash: |
-                    echo "##[command]Cleaning up disk space before installing dependencies."
-                    echo "##[command]Initial disk space:"
-                    df -h
-
-                    pip cache purge
-
-                    sudo rm -rf /usr/share/dotnet
-                    sudo rm -rf /opt/ghc
-                    sudo rm -rf /usr/local/share/boost
-                    sudo rm -rf /usr/share/swift
-                    sudo rm -rf /usr/share/miniconda
-
-                    echo "##[command]Disk space after cleanup:"
-                    df -h
-                  displayName: 'Clean Up Build Agent Disk Space'
-                - bash: |
-                    # check if uv.lock exists
-                    if [ -f "uv.lock" ]; then
-                    # check if uv.lock is still valid (https://github.com/astral-sh/uv/issues/7639)
-                          if uv lock --locked --offline; then
-                            echo "uv.lock is compatible."
-                          else
-                            echo "uv.lock is not compatible or another error occurred. Recreating lock"
-                            uv lock --upgrade
-                          fi
-                        else
-                          echo "uv.lock not found, creating it"
-                          uv lock --upgrade
-                        fi
-                    uv export --no-hashes --format requirements.txt --all-extras --no-annotate > requirements.txt && python -m pip install -r requirements.txt
+                    set -eux
+                    pip install uv
+                    pip install pre-commit
+                    pip install pytest
+                    uv export --no-hashes --format requirements.txt --extra infrastructure --no-emit-project --no-annotate > requirements.txt
+                    python -m pip install -r requirements.txt
+                    pip install -e .
                   env:
                     PIP_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/pypi/simple
-                    PIP_EXTRA_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/xx-sit-uapc-cop-pypi-local/simple
-                    UV_INDEX_JFROG_USERNAME: $(artifactoryUser)
-                    UV_INDEX_JFROG_PASSWORD: $(artifactoryApiKey)
-                    UV_INDEX_JFROG_COP_USERNAME: $(artifactoryUser)
-                    UV_INDEX_JFROG_COP_PASSWORD: $(artifactoryApiKey)
+                    PIP_EXTRA_INDEX_URL: https://$(artifactoryUser):$(artifactoryApiKey)@schwarzit.jfrog.io/artifactory/api/pypi/$(projectCountry)-sit-uapc-$(projectId)-pypi-local/simple
 
                   displayName: "Install module dependencies"
 
                 - bash: |
-                    pre-commit install && pre-commit run --files *
+                    pre-commit install
+                    pre-commit run --all-files
                   displayName: "Install & run pre-commit"
-
                 - bash: |
-                    python -m pytest tests
+                    pytest tests
                   displayName: "Run tests"

@@ -1,3 +1,6 @@
+import logging
+import time
+
 import numpy as np
 import pandas as pd
 from mlflow.tracking.client import MlflowClient
@@ -111,11 +114,15 @@ class PromoModel:
         rhat_by_category: dict[str, DataFrame] = {}
         model: TrainerBase
 
+        t0_total = time.perf_counter()
         for category in [ASSORTMENT, IN_OUT]:
             df = input_df[input_df[c.CATEGORY_1] == category]
 
             if df.empty:
+                logging.info(f"Category {category}: no data, skipping")
                 continue
+
+            logging.info(f"Category {category}: {len(df)} rows, {df[c.SRC_ORIG_ITEM_NR].nunique()} unique items")
 
             mapping_tables = self.create_all_mappings(df)
             # use mapping_table containing all categories, to not mix up indexing between ASSORTMENT and IN_OUT
@@ -146,13 +153,18 @@ class PromoModel:
             else:
                 raise NotImplementedError()
 
+            t0_cat = time.perf_counter()
             output = model.train()
+            cat_time = time.perf_counter() - t0_cat
+            logging.info(f"Category {category}: training completed in {cat_time:.1f}s ({cat_time / 60:.1f} min)")
 
             output_by_category[category] = output.output_by_parameter
             rhat_by_category[category] = output.rhat_table
 
             self.products_in_scope += list(df[c.SRC_ORIG_ITEM_NR].unique())
 
+        total_time = time.perf_counter() - t0_total
+        logging.info(f"train_pymc total: {total_time:.1f}s ({total_time / 60:.1f} min)")
         return output_by_category, rhat_by_category
 
     def calculate_uplift_training(self, df: DataFrame) -> DataFrame:

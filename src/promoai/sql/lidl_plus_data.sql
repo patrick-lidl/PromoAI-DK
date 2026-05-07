@@ -39,8 +39,24 @@ vat as(
 -- LP Offer is callled "erbjudande" in Swedish
 -- Segmented Coupon	are weekly coupons similar to automated?
 -- Standard Coupon is normal coupons to everyone
-select (turnover + discount) / (1 + coalesce(VAT, 0.12)) as TURNOVER_LIDL_PLUS,
-    discount / (1 + coalesce(VAT, 0.12)) as PV_LIDL_PLUS,
+select (turnover + discount) / (
+        1 + coalesce(
+            VAT,
+            CASE
+                WHEN DATE > '2026-03-31' THEN 0.06
+                ELSE 0.12
+            END
+        )
+    ) as TURNOVER_LIDL_PLUS,
+    discount / (
+        1 + coalesce(
+            VAT,
+            CASE
+                WHEN DATE > '2026-03-31' THEN 0.06
+                ELSE 0.12
+            END
+        )
+    ) as PV_LIDL_PLUS,
     LIDL_PLUS_DISCOUNT_USES,
     to_char(cast(data.SRC_ORIG_ITEM_NR as int)) as SRC_ORIG_ITEM_NR,
     SRC_COUPON_PROMO_NR,
@@ -76,7 +92,10 @@ from (
             left join (
                 select (
                         case
-                            when COUPON_PROMO_TYPE_DESCR in ('Standard Coupon with Stores', 'Excluded Segment Coupon') then 'Standard Coupon'
+                            when COUPON_PROMO_TYPE_DESCR in (
+                                'Standard Coupon with Stores',
+                                'Excluded Segment Coupon'
+                            ) then 'Standard Coupon'
                             when COUPON_PROMO_TYPE_DESCR like '%Coupon Plus Prize%' then 'Coupon Plus'
                             when COUPON_PROMO_TYPE_DESCR like '%Guest Prize%' then 'Customer Acquisition'
                             when (COUPON_PROMO_TYPE_DESCR like '%Scratch%')

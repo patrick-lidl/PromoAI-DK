@@ -54,8 +54,6 @@ class ItemInfo(Pipeline):
         return df
 
     def create_active_item_info(self, item_prices, df):
-        df[c.ACTIVE_FLAG] = df[c.DAT_REC_END] == ADJUSTED_END_DATE_RANGE
-
         active = (
             df.sort_values([c.DAT_REC_START])
             .groupby(c.SRC_ORIG_ITEM_NR, as_index=False)

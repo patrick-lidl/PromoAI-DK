@@ -1,17 +1,10 @@
 rolling_average_window: 5
-neural_prophet_kwargs_assortment:
-  ar_reg: 2
-  season_global_local: "local"
-  growth: "off"
-  n_lags: 8
-  n_forecasts: 8
-  quantiles: []
+chronos_config_local:
+  model_name: autogluon/chronos-2-small
+  device: cpu
+chronos_config_databricks:
+  model_name: /dbfs/mnt/promoai/models/amazon_chronos-2
+  device: cuda
 default_promo: 0.8
 default_uplift: 5
-neural_prophet_kwargs_volume_index:
-  n_lags: 0
-  n_forecasts: 52
-  quantiles: []
-  yearly_seasonality: False
-  weekly_seasonality: False
-  daily_seasonality: False
+min_data_points_for_assortment_baseline: 52

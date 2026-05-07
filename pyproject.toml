@@ -1,6 +1,6 @@
 [project]
 name = "promoai"
-version = "9.1.1"
+version = "10.0.0"
 authors = [
     { name = "Felix Martinsson", email = "felix.martinsson@lidl.se" },
     { name = "Eric Henri Fischer ", email = "eric_henri.fischer@lidl.com" },
@@ -8,7 +8,7 @@ authors = [
 ]
 description = ""
 license = { text = "Proprietary" }
-requires-python = ">=3.11, <=3.12"
+requires-python = ">=3.12, <3.13"
 dependencies = [
     "pandas[excel,pyarrow] (>=2.2.3,<3.0.0)",
     "pyaml (>=25.1.0,<26.0.0)",
@@ -21,13 +21,17 @@ dependencies = [
 [project.optional-dependencies]
 training = [
     "mlflow>=2.16.2",
-    "neuralprophet>=0.9.0, <1.0.0",
-    "pymc>=5.21.1,<6.0.0",
     "seaborn>=0.13.2",
     "duckdb==1.3.1",
-    "torch<2.6",
 ]
-infrastructure = ["infrastructure_api>=9.5.0"]
+gpu = [
+    "chronos-forecasting",
+    "transformers==4.57.1",
+    "torch==2.9.0",
+    "accelerate==1.11.0",
+    "pymc>=5.23.0",
+]
+infrastructure = ["infrastructure-api[optional]"]
 
 [build-system]
 requires = ["uv_build>=0.8.0,<0.9"]

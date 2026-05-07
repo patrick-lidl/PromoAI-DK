@@ -1,3 +1,5 @@
+import logging
+import time
 from abc import ABC, abstractmethod
 from functools import cached_property
 from typing import TYPE_CHECKING, Any
@@ -81,10 +83,13 @@ class TrainerBase(ABC):
         return SamplerConfigsModel(
             draws=self._model_settings["iter_sampling"],
             tune=self._model_settings["iter_warmup"],
+            chains=4,
+            cores=4,
             target_accept=self._model_settings.get("target_accept", 0.80),
-            progressbar="split+stats",
+            progressbar=True,
             return_inferencedata=True,
-            nuts_sampler_kwargs={"max_treedepth": self._model_settings["max_treedepth"]},
+            nuts_sampler="nutpie",
+            nuts_sampler_kwargs={"maxdepth": self._model_settings["max_treedepth"]},
         )
 
     @cached_property
@@ -100,9 +105,23 @@ class TrainerBase(ABC):
     def train(self, log_error_metrics: bool = True) -> TrainingResult:
         import pymc as pm
 
-        with self.model:
-            self.trace = pm.sample(**self.sampler_configs.__dict__)
+        sampler_kwargs = self.sampler_configs.__dict__
+        logging.info(f"pm.sample config: {sampler_kwargs}")
+        logging.info(f"Data shape: {len(self.df)} rows, {len(self.df.columns)} columns")
 
+        t0 = time.perf_counter()
+        with self.model:
+            self.trace = pm.sample(**sampler_kwargs)
+        sampling_time = time.perf_counter() - t0
+
+        n_chains = self.trace.posterior.dims["chain"]  # type: ignore
+        n_draws = self.trace.posterior.dims["draw"]  # type: ignore
+        logging.info(
+            f"""pm.sample completed in
+             {sampling_time:.1f}s ({sampling_time / 60:.1f} min) — {n_chains} chains x {n_draws} draws"""
+        )
+
+        with self.model:
             rhat_table = self._create_rhat_table(self.trace)
             output_by_parameter = self._create_output_data(self.trace)
 

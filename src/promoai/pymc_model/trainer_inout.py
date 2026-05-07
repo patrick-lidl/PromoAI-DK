@@ -1,9 +1,11 @@
 from functools import cached_property
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, Self
 
 import numpy as np
-import pymc as pm
 from mlflow.tracking.client import MlflowClient
+
+if TYPE_CHECKING:
+    import pymc as pm
 
 import promoai.columns as c
 from promoai.constants import LIDL_PLUS
@@ -136,7 +138,7 @@ class TrainerInout(TrainerBase):
         }
 
     @cached_property
-    def model(self: Self) -> pm.Model:
+    def model(self: Self) -> "pm.Model":
         """pymc model property
 
         Args:
@@ -145,6 +147,7 @@ class TrainerInout(TrainerBase):
         Returns:
             pm.Model: pymc model
         """
+        import pymc as pm
 
         with pm.Model(coords=self.model_coords) as model:
             product_promo_elasticity_modelled = pm.Normal(
